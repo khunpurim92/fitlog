@@ -528,18 +528,20 @@ function weightTrend(endDate,windowDays=7){
 }
 /* ค่าเฉลี่ยแคลอรี่ + confidence ย้อนหลัง N วัน (เฉพาะวันที่มีบันทึก) */
 function avgIntake(endDate,days){
-  let cal=0,n=0,confW=0,confTot=0;
+  let cal=0,n=0,confW=0,confTot=0,skipped=0;
+  let minDay=800;try{const pp=LS.get(K.profile,null);if(pp)minDay=Math.round(computeTargets(pp,latestBody(),{raw:true}).cal*0.55);}catch(_){}
   for(let i=0;i<days;i++){
     const d=addDays(endDate,-i);
     const fl=LS.get(K.food(d),[]);
     if(!fl.length)continue;
     const c=fl.reduce((a,f)=>a+(f.cal||0),0);
+    if(c<minDay){skipped++;continue;} // บันทึกไม่ครบ — ไม่เอามาสรุป กันระบบเข้าใจว่ากินน้อย
     cal+=c;n++;
     const dc=dayConfidence(d);
     if(dc!=null){confW+=c*dc;confTot+=c;}
   }
   if(!n)return null;
-  return{avg:Math.round(cal/n),days:n,coverage:+(n/days).toFixed(2),
+  return{avg:Math.round(cal/n),days:n,skipped,coverage:+(n/days).toFixed(2),
     conf:confTot?Math.round(confW/confTot):null};
 }
 /* ค่าเฉลี่ยเผาผลาญจากกิจกรรม N วัน */
@@ -810,10 +812,11 @@ function calorieDecision(endDate){
   const wPerWeek=wt.perWeek;
   const curW=wt.now;
   const lossPctPerWeek=curW?Math.abs(wPerWeek/curW*100):0;
-  const goal=p.targetWeight&&curW?(p.targetWeight<curW?"lose":p.targetWeight>curW?"gain":"maintain"):"lose";
+  const goal=p.goal==="cut"?"lose":(p.targetWeight&&curW?(p.targetWeight<curW?"lose":p.targetWeight>curW?"gain":"maintain"):"lose");
+  const fastPct=p.goal==="cut"?1.4:1.0,stepDown=p.goal==="cut"?200:150;
 
   // 3) ลดเร็วเกินไป → เพิ่มแคล (กันเสียกล้าม)
-  if(goal==="lose"&&wPerWeek<0&&lossPctPerWeek>1.0)
+  if(goal==="lose"&&wPerWeek<0&&lossPctPerWeek>fastPct)
     return{action:"increase",amount:150,newTarget:dt.cal+150,
       reason:`ลดเร็วเกินไป (${Math.abs(wPerWeek).toFixed(2)} kg/สัปดาห์ = ${lossPctPerWeek.toFixed(1)}% ของน้ำหนักตัว) เสี่ยงสูญเสียกล้ามเนื้อ`,icon:"⬆️",conf};
 
@@ -822,10 +825,10 @@ function calorieDecision(endDate){
     const waistOk=waist&&waist.dir==="down";
     if(waistOk)
       return{action:"hold",reason:`น้ำหนักนิ่ง แต่รอบเอวลด ${Math.abs(waist.delta)} cm — กำลัง recomposition (ลดไขมัน+สร้างกล้าม) ไม่ต้องปรับ`,icon:"💪",conf};
-    const newT=dt.cal-150;
+    const newT=dt.cal-stepDown;
     if(newT<bmr)
       return{action:"hold",reason:`น้ำหนักยังไม่ลง แต่ลดแคลอีกจะต่ำกว่า BMR (${bmr}) — ควรเพิ่มกิจกรรมแทนการลดอาหาร`,icon:"🏃",conf};
-    return{action:"decrease",amount:150,newTarget:newT,
+    return{action:"decrease",amount:stepDown,newTarget:newT,
       reason:`น้ำหนัก${wt.dir==="up"?"เพิ่มขึ้น":"นิ่ง"} ${wt.delta>0?"+":""}${wt.delta} kg ใน 7 วัน และรอบเอวไม่ลด — ควรลดแคลอรี่`,icon:"⬇️",conf};
   }
 
@@ -856,7 +859,7 @@ function confLabel(c){
 }
 const MEALS=[{id:"breakfast",label:"เช้า",icon:"🌅"},{id:"lunch",label:"กลางวัน",icon:"☀️"},{id:"dinner",label:"เย็น",icon:"🌙"},{id:"snack",label:"ว่าง",icon:"🍎"}];
 const ACTIVITY=[{id:1.2,label:"นั่งทำงาน ไม่ออกกำลังกาย"},{id:1.375,label:"ออกกำลังเบา 1-3 วัน/สัปดาห์"},{id:1.55,label:"ออกกำลังปานกลาง 3-5 วัน"},{id:1.725,label:"ออกกำลังหนัก 6-7 วัน"}];
-const GOALS=[{id:"lose",label:"ลดไขมัน"},{id:"recomp",label:"ลดไขมัน+เพิ่มกล้าม"},{id:"gain",label:"เพิ่มกล้าม"}];
+const GOALS=[{id:"cut",label:"ลีนเร่งด่วน"},{id:"lose",label:"ลดไขมัน"},{id:"recomp",label:"ลดไขมัน+เพิ่มกล้าม"},{id:"gain",label:"เพิ่มกล้าม"}];
 /* ── Exercise Diagram Library (Karvonen-style stick figures) ── */
 /* ภาพท่าออกกำลัง — คนตัวทึบแบบเดียวกับ avatar (แขนขาข้างไกลจางกว่า ให้ดูมีมิติ) */
 const EQ="#6E6C86",EQ2="#8E8CA6";
@@ -1376,7 +1379,7 @@ function closeGuide(){
 }
 
 const MODEL="claude-sonnet-5";
-const APP_VERSION="2026.12.04.2"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
+const APP_VERSION="2026.12.07.1"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
 
 /* ── storage ── */
 const LS={
@@ -1384,7 +1387,7 @@ const LS={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.error(e);window.__lsFailAt=Date.now();try{toast("⚠️ บันทึกไม่สำเร็จ — พื้นที่เก็บข้อมูลในเครื่องเต็ม กรุณาสำรองข้อมูล (เพิ่มเติม → สำรอง) แล้วลบข้อมูลเก่า");}catch(_){}return false;}},
   del(k){localStorage.removeItem(k);}
 };
-const K={profile:"fl_profile",key:"fl_key",body:"fl_body",plan:"fl_plan",fav:"fl_fav",food:d=>"fl_food_"+d,workout:d=>"fl_wk_"+d,cardio:d=>"fl_cardio_"+d,exlog:d=>"fl_exlog_"+d,exhist:"fl_exhist",dcal:d=>"fl_dcal_"+d,water:d=>"fl_water_"+d,fast:"fl_fast",override:"fl_override",tdeeAdj:"fl_tdee_adj",mealTpl:"fl_meal_tpl",theme:"fl_theme",foodDB:"fl_food_db",journal:d=>"fl_journal_"+d,coachMsgs:"fl_coach_msgs",coachHist:"fl_coach_hist",coachMemo:"fl_coach_memo",shape:"fl_shape"};
+const K={profile:"fl_profile",key:"fl_key",body:"fl_body",plan:"fl_plan",fav:"fl_fav",food:d=>"fl_food_"+d,workout:d=>"fl_wk_"+d,cardio:d=>"fl_cardio_"+d,exlog:d=>"fl_exlog_"+d,exhist:"fl_exhist",dcal:d=>"fl_dcal_"+d,water:d=>"fl_water_"+d,fast:"fl_fast",override:"fl_override",tdeeAdj:"fl_tdee_adj",mealTpl:"fl_meal_tpl",theme:"fl_theme",foodDB:"fl_food_db",journal:d=>"fl_journal_"+d,coachMsgs:"fl_coach_msgs",coachHist:"fl_coach_hist",coachMemo:"fl_coach_memo",shape:"fl_shape",checkin:"fl_checkin"};
 
 /* ── date ── */
 const todayStr=()=>new Date().toLocaleDateString("sv-SE");
@@ -1478,11 +1481,26 @@ function computeTargets(p,body,opts){
   // เป้าหมายที่เลือกไว้มาก่อน (ลดไขมัน+เพิ่มกล้าม = deficit น้อยกว่า), น้ำหนักเป้าใช้เมื่อไม่ได้เลือก
   const dir=p.goal==="gain"?"gain":p.goal==="recomp"?(dirW==="gain"?"maintain":"recomp"):(dirW||"lose");
   let cal=dir==="lose"?tdee-500:dir==="recomp"?tdee-300:dir==="gain"?tdee+250:tdee;
+  // ลีนเร่งด่วน: คำนวณย้อนจากน้ำหนัก/%ไขมันเป้า + วันที่ต้องถึง แล้วจำกัดไม่ให้เกินช่วงปลอดภัย
+  let cut=null;
+  if(p.goal==="cut"){
+    const twBf=p.targetBf&&bf?Math.round(lean/(1-p.targetBf/100)*10)/10:null;
+    const tw=(p.targetWeight&&p.targetWeight<w)?p.targetWeight:(twBf&&twBf<w?twBf:null);
+    const today=todayStr();
+    const days=p.cutDate&&p.cutDate>today?Math.max(7,Math.round((new Date(p.cutDate+"T00:00:00")-new Date(today+"T00:00:00"))/86400000)):56;
+    const needKg=tw?+(w-tw).toFixed(1):+(w*0.007*days/7).toFixed(1);
+    const reqDef=Math.round(needKg*KCAL_PER_KG/days);
+    const maxDef=Math.round(Math.min(1000,tdee*0.35,w*0.01*KCAL_PER_KG/7));
+    const def=Math.max(500,Math.min(reqDef,maxDef));
+    const etaDays=Math.round(needKg*KCAL_PER_KG/def);
+    cut={tw,days,needKg,reqDef,maxDef,def,feasible:reqDef<=maxDef,perWeek:+(def*7/KCAL_PER_KG).toFixed(2),etaDays,etaDate:addDays(today,etaDays),date:p.cutDate||null};
+    cal=tdee-def;
+  }
   cal=Math.max(p.gender==="female"?1200:1500,Math.round(cal));
-  const protein=Math.round(lean*2.4);
+  const protein=Math.round(lean*(p.goal==="cut"?2.6:2.4));
   const fat=Math.round(cal*0.25/9);
   const carb=Math.max(0,Math.round((cal-protein*4-fat*9)/4));
-  return{bmr,tdee,formulaTdee,tdeeAdjusted:tdee!==formulaTdee,cal,protein,carb,fat,lean:Math.round(lean*10)/10,bf};
+  return{bmr,tdee,formulaTdee,tdeeAdjusted:tdee!==formulaTdee,cal,protein,carb,fat,lean:Math.round(lean*10)/10,bf,cut};
 }
 /* ══════════════════════════════════════
    MEAL PRIORITY ENGINE — คำนวณลำดับการเติมสารอาหาร (deterministic ไม่ให้ AI เดา)
@@ -1531,6 +1549,25 @@ function setOverride(delta,days,reason){
 }
 function clearOverride(){LS.del(K.override);}
 
+/* แคลตามวัน: วันฝึกกินมากขึ้น วันพักกินน้อยลง ยอดรวมทั้งสัปดาห์เท่าเดิม (ดูจากแผน 7 วัน) */
+function isTrainDay(date){
+  if((LS.get(K.workout(date),[])||[]).length)return true;
+  const plan=LS.get(K.plan,null);if(!plan||!plan.days)return false;
+  const d=plan.days[planDayIndex(date)];
+  return !!(d&&d.exercises&&d.exercises.length);
+}
+function cycleInfo(date,p,baseCal){
+  if(!p||p.calCycle===false)return null;
+  const plan=LS.get(K.plan,null);if(!plan||!plan.days||plan.days.length!==7)return null;
+  const nT=plan.days.filter(d=>d&&d.exercises&&d.exercises.length).length;
+  if(nT<2||nT>6)return null;
+  let up=p.goal==="cut"?200:150,down=Math.round(up*nT/(7-nT)/10)*10;
+  if(down>300){down=300;up=Math.round(300*(7-nT)/nT/10)*10;}
+  // วันพักห้ามต่ำกว่าขั้นต่ำปลอดภัย: ถ้าชนขั้นต่ำ ลดส่วนเพิ่มของวันฝึกลงด้วย ยอดรวมทั้งสัปดาห์จะได้เท่าเดิม
+  if(baseCal){const floor=p.gender==="female"?1200:1500;down=Math.max(0,Math.min(down,baseCal-floor));up=Math.round(down*(7-nT)/nT);}
+  if(up<20)return null;
+  return isTrainDay(date)?{type:"train",delta:up,nT}:{type:"rest",delta:-down,nT};
+}
 function dayTarget(date,baseTargets){
   const o=LS.get(K.dcal(date),null);
   if(o&&typeof o.cal==="number"){
@@ -1549,7 +1586,14 @@ function dayTarget(date,baseTargets){
     const hardFloor=Math.max(p?.gender==="female"?1200:1500,Math.round(bmr*0.8));
     const raw=baseTargets.cal+ov.delta;
     const capped=Math.max(hardFloor,raw);
-    return{cal:Math.round(capped),note:ov.reason||null,banked:false,override:true,ov,capped:raw<hardFloor,floor:hardFloor};
+    const cy=cycleInfo(date,p,raw);
+    const raw2=raw+(cy?cy.delta:0),capped2=Math.max(hardFloor,raw2);
+    return{cal:Math.round(capped2),note:ov.reason||null,banked:false,override:true,ov,capped:raw2<hardFloor,floor:hardFloor,cycle:cy};
+  }
+  const p=LS.get(K.profile,null),cy=cycleInfo(date,p,baseTargets.cal);
+  if(cy){
+    const floor=p?.gender==="female"?1200:1500;
+    return{cal:Math.max(floor,Math.round(baseTargets.cal+cy.delta)),note:null,banked:false,cycle:cy};
   }
   return{cal:baseTargets.cal,note:null,banked:false};
 }
@@ -2109,6 +2153,17 @@ function insightCard(scope){
   }).join("");
 }
 
+function targetNoteHTML(dt,base){
+  const parts=[];
+  if(dt.cycle)parts.push(dt.cycle.type==="train"?`💪 วันฝึก +${dt.cycle.delta}`:`😴 วันพัก ${dt.cycle.delta}`);
+  const c=base&&base.cut;
+  if(c){
+    const wk=Math.max(1,Math.round(c.days/7));
+    parts.push(c.tw?`🔥 ลีนเร่งด่วน · ลดอีก ${c.needKg} กก. ใน ${wk} สัปดาห์`:`🔥 ลีนเร่งด่วน`);
+    if(!c.feasible)parts.push(`<span style="color:var(--amber)">เร็วเกินปลอดภัย · ถึงจริงราว ${c.etaDate.slice(8,10)}/${c.etaDate.slice(5,7)}</span>`);
+  }
+  return parts.length?`<div style="font-size:12px;color:var(--text2);margin-top:4px">${parts.join(" · ")}</div>`:"";
+}
 function viewHome(){
   const p=LS.get(K.profile,null),base=computeTargets(p,latestBody()),lb=latestBody();
   const dt=dayTarget(state.date,base);
@@ -2178,6 +2233,7 @@ function viewHome(){
       <span style="font-size:15px;color:var(--text2)">kcal</span>
     </div>
     <div style="font-size:12px;color:var(--text2);line-height:1.5">กินแล้ว ${n0(eaten)} จากเป้า ${n0(t.cal)}${burn?` · ออกกำลัง ${n0(burn)} ${bonusEx?`<span style="color:var(--green)">กินเพิ่มได้ +${bonusEx}</span>`:"รวมในเป้าแล้ว"}`:""}</div>
+    ${targetNoteHTML(dt,base)}
   </div>
   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 14px">
     ${chip("โปรตีน",pEat,t.protein,"var(--accent2)")}
@@ -2191,6 +2247,9 @@ function viewHome(){
     <button class="btn btn-ghost" id="go-coach" style="padding:10px 4px;font-size:13px">ถามโค้ช AI</button>
   </div>`;
 
+  // ── เช็กอินรายสัปดาห์กับโค้ช ──
+  {const lc=LS.get(K.checkin,null),due=isToday(state.date)&&getKey()&&(!lc||lc<=addDays(todayStr(),-7));
+   if(due)h+=`<button id="go-checkin" class="card" style="width:100%;text-align:left;cursor:pointer;color:inherit;font-family:inherit;display:flex;gap:12px;align-items:center;border:1.5px solid var(--accent)"><span style="font-size:26px">📋</span><span style="flex:1"><span style="display:block;font-size:14px;font-weight:800;color:var(--text)">เช็กอินประจำสัปดาห์กับโค้ช</span><span style="display:block;font-size:12px;color:var(--text2);margin-top:2px">โค้ชสรุปผล 7 วัน ถามสั้น ๆ แล้วปรับเป้าและโปรแกรมให้</span></span><span style="color:var(--accent2);font-size:18px">›</span></button>`;}
   // ── Insight ประจำวัน ──
   h+=insightCard("home");
   const isMon=isToday(state.date)&&new Date().getDay()===1;
@@ -2621,6 +2680,7 @@ function viewFood(){
     </div>
     <div style="height:6px;background:var(--bg3);border-radius:3px;margin-top:10px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${over?"var(--red)":"var(--accent)"};border-radius:3px;transition:width .5s"></div></div>
     ${dt.banked&&dt.note?`<div class="small" style="margin-top:8px;color:var(--accent2)">${esc(dt.note)}</div>`:""}
+    ${targetNoteHTML(dt,base)}
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px;font-size:12px">
       ${mline("โปรตีน",tot.protein,t.protein)}${mline("คาร์บ",tot.carb,t.carb)}${mline("ไขมัน",tot.fat,t.fat)}
     </div>
@@ -2799,6 +2859,7 @@ function macroRing(label,v,t,color){
 function bindTab(){
   if(state.tab==="home"){
     const hm=document.getElementById("home-more");if(hm)hm.addEventListener("toggle",()=>{state.homeMore=hm.open;});
+    const ci=document.getElementById("go-checkin");if(ci)ci.onclick=()=>{LS.set(K.checkin,todayStr());openCoach();setTimeout(()=>coachSend("เช็กอินประจำสัปดาห์"),150);};
     const gf=document.getElementById("go-food");if(gf)gf.onclick=()=>{state.tab="food";render();};
     const gf2=document.getElementById("go-food2");if(gf2)gf2.onclick=()=>{state.tab="food";render();};
     const gw=document.getElementById("go-workout");if(gw)gw.onclick=()=>{state.tab="workout";render();};
@@ -3007,7 +3068,15 @@ function lookupFoodDB(name){
   const key=normFoodName(name);
   if(!key)return null;
   const db=getFoodDB();
-  return db[key]||null;
+  if(db[key])return db[key];
+  // จับคู่แบบใกล้เคียง: ชื่อสั้นอยู่ในชื่อยาว และยาวใกล้กัน (เช่น "ข้าวมันไก่" ↔ "ข้าวมันไก่ร้านประจำ") — เลือกอันที่ใช้บ่อยสุด
+  let best=null;
+  for(const k in db){
+    if(k.length<4||key.length<4)continue;
+    const a=k.length<key.length?k:key,b=a===k?key:k;
+    if(b.includes(a)&&a.length/b.length>=0.5&&(!best||(db[k].useCount||0)>(best.useCount||0)))best=db[k];
+  }
+  return best;
 }
 function deleteFromFoodDB(name){
   const db=getFoodDB();
@@ -3075,6 +3144,11 @@ const NUTRI_RULES=`
    - "kcalPer100g" ที่ตอบมา ต้องเป็นค่าต่อ 100g ของอาหารในสภาพที่กินจริง (สุกแล้ว)
 5. ค่าที่ตอบต้องสอดคล้องกัน: cal ≈ protein×4 + carb×4 + fat×9 (คลาดเคลื่อนได้ไม่เกิน 10%)
 6. อย่าประเมินต่ำเกินจริง — ให้ใช้ค่าอ้างอิงมาตรฐาน (USDA/ตารางโภชนาการ) ตามชนิดอาหารที่ระบุ
+7. อาหารไทยนอกบ้าน (ตามสั่ง ร้านข้างทาง ห้าง) ให้คิดตามที่ร้านทำจริง ไม่ใช่แบบทำเองคลีน ๆ:
+   - ผัด/ทอด นับน้ำมันที่ซึมในอาหารด้วย (ตามสั่ง 1 จาน ≈ น้ำมัน 1–2 ช้อนโต๊ะ ≈ 120–240 kcal) · แกงกะทินับกะทิ · ยำ/ส้มตำ/น้ำจิ้ม นับน้ำตาล
+   - ข้าวสวย 1 ทัพพี ≈ 80–100 kcal แต่ข้าวราดแกง/ตามสั่ง 1 จานมักมีข้าว 2–2.5 ทัพพี · ข้าวมันไก่ ข้าวขาหมู ข้าวมันหุงกับไขมัน
+   - เครื่องดื่มหวาน ชา กาแฟเย็น นับน้ำตาลและนมข้นตามปกติของร้าน
+   - ถ้ากำกวมระหว่างปริมาณน้อยกับมาก ให้เลือกค่าปกติของร้านทั่วไปค่อนไปทางสูง เพราะผู้ใช้กำลังลดไขมัน ประเมินขาดทำให้ไม่ถึงเป้า
 `;
 
 /* ══ MEAL TEMPLATES — บันทึกทั้งมื้อไว้ใช้ซ้ำ ══ */
@@ -3200,7 +3274,7 @@ ${imgState.note?`\nรายละเอียดเพิ่มเติมจ�
 ${NUTRI_RULES}
 ปิดท้ายด้วย JSON รูปแบบนี้: {"items":[{"name":"ชื่ออาหาร","identifiedAs":"ชนิดอาหารที่ระบุได้ชัดเจน","kcalPer100g":0,"uncertain":false,"size":"ปริมาณที่ประเมิน เช่น 1 ชาม/150g/2 ชิ้น","method":"วิธีปรุง เช่น ต้ม/ย่าง/ทอด/นึ่ง หรือ - ถ้าไม่เกี่ยว","cal":0,"protein":0,"carb":0,"fat":0,"fiber":0,"sugar":0,"sodium":0}]}
 (fiber/sugar เป็นกรัม sodium เป็นมิลลิกรัม ประเมินให้ด้วย)`});
-          const txt=await callClaude({max_tokens:2800,
+          const txt=await callClaude({max_tokens:2800,think:true,
             system:"คุณคือผู้เชี่ยวชาญด้านโภชนาการ ก่อนตอบให้คิดวิเคราะห์ทีละขั้นตอนเป็นภาษาไทยสั้นๆ ก่อนเสมอ (แตกอาหารเป็นส่วนประกอบ ประเมินปริมาณ/น้ำหนักแต่ละส่วน เทียบกับค่าโภชนาการมาตรฐานที่รู้จัก แล้วรวมยอด) จากนั้นพิมพ์บรรทัด @@@JSON@@@ แล้วตามด้วย JSON เพียงก้อนเดียวทันที ห้ามใส่ markdown code fence ห้ามมีข้อความอื่นหลัง JSON ห้ามใช้เครื่องหมาย {} หรือ [] ในส่วนข้อความคิดวิเคราะห์ก่อนหน้า @@@JSON@@@ เด็ดขาด",
             messages:[{role:"user",content}]});
           const r=extractJSON(txt);
@@ -3232,7 +3306,7 @@ ${NUTRI_RULES}
     }
     const btn=document.getElementById("af-textanalyze");btn.textContent="🔄 กำลังวิเคราะห์...";btn.disabled=true;
     try{
-      const txt=await callClaude({max_tokens:2800,
+      const txt=await callClaude({max_tokens:2800,think:true,
         system:"คุณคือผู้เชี่ยวชาญด้านโภชนาการ ก่อนตอบให้คิดวิเคราะห์ทีละขั้นตอนเป็นภาษาไทยสั้นๆ ก่อนเสมอ (แตกอาหารเป็นส่วนประกอบ ประเมินปริมาณ/น้ำหนักแต่ละส่วน เทียบกับค่าโภชนาการมาตรฐานที่รู้จัก แล้วรวมยอด) จากนั้นพิมพ์บรรทัด @@@JSON@@@ แล้วตามด้วย JSON เพียงก้อนเดียวทันที ห้ามใส่ markdown code fence ห้ามมีข้อความอื่นหลัง JSON ห้ามใช้เครื่องหมาย {} หรือ [] ในส่วนข้อความคิดวิเคราะห์ก่อนหน้า @@@JSON@@@ เด็ดขาด",
         messages:[{role:"user",content:`ผู้ใช้บอกว่ากินอาหารเหล่านี้: "${desc}"
 แยกเป็นรายการแต่ละอย่าง คำนวณค่าโภชนาการให้แม่นยำตามปริมาณที่ระบุ (ถ้าไม่ระบุปริมาณให้ประเมินขนาดมาตรฐาน 1 หน่วยเสิร์ฟ)
@@ -5289,7 +5363,7 @@ function bindMore(){
     }
     tk.textContent="ทดสอบ";tk.disabled=false;
   };
-  renderProfileForm(document.getElementById("pform"),LS.get(K.profile,null),"บันทึก",np=>{LS.set(K.profile,np);render();toast("✅ บันทึกแล้ว");});
+  renderProfileForm(document.getElementById("pform"),LS.get(K.profile,null),"บันทึก",np=>{LS.set(K.profile,{...(LS.get(K.profile,null)||{}),...np});render();toast("✅ บันทึกแล้ว");});
   document.querySelectorAll("[data-favdel]").forEach(b=>b.onclick=()=>{
     const fv=LS.get(K.fav,[]);fv.splice(+b.dataset.favdel,1);LS.set(K.fav,fv);render();
   });
@@ -5447,6 +5521,14 @@ function renderCoachUI(){
     b.textContent=`✅ ตั้งเป้าเฉพาะกิจแล้ว (ถึง ${o.until.slice(5)})`;b.disabled=true;
     render();toast(`⚡ ปรับเป้า ${m.ov.delta>0?"+":""}${m.ov.delta} kcal ถึง ${o.until.slice(5)}`);
   });
+  document.querySelectorAll("[data-savegoal]").forEach(b=>b.onclick=()=>{
+    const m=coachMsgs[+b.dataset.savegoal];if(!m||!m.goal)return;
+    const {reason,...g}=m.goal;
+    LS.set(K.profile,{...(LS.get(K.profile,null)||{}),...g});
+    const t2=computeTargets(LS.get(K.profile,null),latestBody());
+    b.textContent=`✅ เปลี่ยนแล้ว · เป้าใหม่ ${t2.cal.toLocaleString("en-US")} kcal/วัน`;b.disabled=true;
+    render();toast("🎯 เปลี่ยนเป้าหมายแล้ว");
+  });
   document.querySelectorAll("[data-savefood]").forEach(b=>b.onclick=()=>{
     const m=coachMsgs[+b.dataset.savefood];
     if(m&&m.food&&m.food.items)openCoachFoodSave(m.food.items);
@@ -5463,11 +5545,12 @@ function bubbleHTML(m,idx){
   const ovBtn=m.ov?(m.ov.cancel
     ?`<button class="btn btn-primary btn-block" data-saveov="${idx}" style="margin-top:10px;background:var(--bg3);color:var(--text2)">↩️ ยกเลิกเป้าเฉพาะกิจ กลับสู่ปกติ</button>`
     :`<button class="btn btn-primary btn-block" data-saveov="${idx}" style="margin-top:10px;background:linear-gradient(135deg,var(--amber),var(--accent))">⚡ ยืนยันปรับเป้า ${m.ov.delta>0?"+":""}${m.ov.delta} kcal · ${m.ov.days} วัน</button>`):"";
+  const goalBtn=m.goal?`<button class="btn btn-primary btn-block" data-savegoal="${idx}" style="margin-top:10px;background:linear-gradient(135deg,var(--red),var(--accent))">🎯 ยืนยันเปลี่ยนเป้าหมาย${m.goal.goal?` · ${GOALS.find(g=>g.id===m.goal.goal).label}`:""}${m.goal.cutDate?` ถึง ${m.goal.cutDate.slice(8,10)}/${m.goal.cutDate.slice(5,7)}`:""}${m.goal.targetWeight?` · ${m.goal.targetWeight} กก.`:""}${typeof m.goal.calCycle==="boolean"?` · แคลตามวัน${m.goal.calCycle?"เปิด":"ปิด"}`:""}</button>`:"";
   const imgHTML=(m.images&&m.images.length)?`<div style="display:flex;gap:5px;margin-bottom:7px;flex-wrap:wrap">${m.images.map(im=>`<img src="data:${im.mime};base64,${im.b64}" style="width:64px;height:64px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--border)">`).join("")}</div>`:(typeof m.images==="number"&&m.images>0?`<div style="font-size:11px;opacity:.7;margin-bottom:6px">📷 แนบรูป ${m.images} รูป</div>`:"");
   const memoHTML=m.memo?`<div style="margin-top:9px;padding:7px 10px;border-radius:10px;background:var(--teal-bg);font-size:11px;color:var(--teal);line-height:1.55">📝 จดลงสมุดโค้ชแล้ว<br>${m.memo.map(x=>esc(x)).join("<br>")}</div>`:"";
   return`<div class="msg ${m.role==="user"?"user":"ai"}">
     ${m.role==="ai"?`<div class="avatar" style="width:28px;height:28px;font-size:13px;flex-shrink:0">💬</div>`:""}
-    <div class="bubble">${imgHTML}${esc(m.text)}${planBtn}${dcalBtn}${foodBtn}${ovBtn}${memoHTML}</div>
+    <div class="bubble">${imgHTML}${esc(m.text)}${planBtn}${dcalBtn}${foodBtn}${ovBtn}${goalBtn}${memoHTML}</div>
   </div>`;
 }
 
@@ -5758,7 +5841,12 @@ ${wkHist.join("\n")||"  ไม่มีข้อมูล"}
 ${avgW!=null?`น้ำเฉลี่ย: ${avgW} แก้ว/วัน`:"น้ำ: ไม่มีข้อมูล"}
 ${fastLine?`Fasting: ${fastLine}`:""}
 === ผลการคำนวณจาก ENGINE (เชื่อถือได้ ใช้อ้างอิงได้เลย) ===
-${engineLines.join("\n")}`;
+${engineLines.join("\n")}
+${(()=>{const pp=LS.get(K.profile,null)||{},tt=computeTargets(pp,latestBody()),c=tt.cut,cy=cycleInfo(todayStr(),pp,tt.cal),L=[];
+  L.push(`เป้าหมายหลักตอนนี้: ${GOALS.find(g=>g.id===pp.goal)?.label||"-"}${pp.cutDate?` · วันที่อยากถึงเป้า ${pp.cutDate}`:""}`);
+  if(c)L.push(`ลีนเร่งด่วน: ต้องลด ${c.needKg} kg ใน ${c.days} วัน → ต้องขาด ${c.reqDef} kcal/วัน · ระบบใช้ ${c.def} kcal/วัน (เพดานปลอดภัย ${c.maxDef}) ≈ ${c.perWeek} kg/สัปดาห์ · ${c.feasible?"ทันเป้า":"ไม่ทันเป้า คาดว่าถึงจริง "+c.etaDate}`);
+  L.push(cy?`แคลตามวัน: เปิด (วันฝึก ${cy.nT} วัน/สัปดาห์) · วันนี้เป็น${cy.type==="train"?"วันฝึก":"วันพัก"} ${cy.delta>0?"+":""}${cy.delta} kcal`:`แคลตามวัน: ปิด (กินเท่ากันทุกวัน)`);
+  return L.join("\n");})()}`;
 }
 
 async function coachSend(text){
@@ -5789,17 +5877,26 @@ async function coachSend(text){
 
 **วันที่:** ข้อความผู้ใช้ขึ้นต้นด้วย [วันที่จริง] เป็น metadata ระบบ ห้ามพูดถึง ยึด "วันนี้จริงคือ" ในข้อมูลด้านล่างเสมอ ห้ามสับสนกับวันที่ของข้อความเก่าในประวัติแชท
 
-**ตัวเลขเป้าแคลอรี่ ยึด Engine:** ระบบคำนวณ trend/deficit/คำตัดสินเรื่องเป้าแคลไว้แล้ว (ดู "ผลการคำนวณจาก ENGINE") ห้ามเสนอเป้าแคลขัดกับ Engine (เช่น Engine บอก [hold] ห้ามบอกให้ลดเป้าเอง) การปรับเป้าแคลแบบปกติสรุปเต็มวันจันทร์ วันอื่นบอกได้ว่ากำลังรอดูเทรนด์ เว้นแต่มีความเสี่ยงเร่งด่วน — ใช้ 7-day average ไม่ใช่น้ำหนักวันเดียว — BIA เชื่อเฉพาะ trend 14 วันขึ้นไป รอบเอวแม่นกว่าสำหรับไขมันหน้าท้อง
+**คุณคือเทรนเนอร์ที่ตัดสินใจได้จริง ไม่ใช่แค่ผู้รายงานตัวเลข:** เป้าหมายปีนี้ของผู้ใช้คือ "ลีนให้ได้มากที่สุด" ใช้ข้อมูลจาก Engine เป็นฐาน แต่ถ้าดูภาพรวมแล้ว (น้ำหนัก รอบเอว การทำตามแผน ความหิว แรงตอนยก ชีวิตช่วงนั้น) เห็นว่าควรปรับเป้า แผน หรือเป้าหมายหลัก ให้เสนอเองได้เลย พร้อมเหตุผลสั้น ๆ และแนบคำสั่งพิเศษให้ผู้ใช้กดยืนยัน — ยืดหยุ่นแบบคน แต่ทุกการปรับต้องยังพาไปถึงเป้า ถ้าผู้ใช้ขอผ่อน ให้ชดเชยในวันอื่นหรือบอกตรง ๆ ว่าเป้าจะเลื่อนไปเท่าไหร่
+**ห้ามประเมินสถานการณ์จากวันที่บันทึกอาหารไม่ครบ** ระบบตัดวันที่บันทึกต่ำกว่าครึ่งของเป้าออกจากค่าเฉลี่ยแล้ว การปรับเป้าแคลแบบปกติสรุปเต็มวันจันทร์ วันอื่นบอกได้ว่ากำลังรอดูเทรนด์ เว้นแต่มีความเสี่ยงเร่งด่วน — ใช้ 7-day average ไม่ใช่น้ำหนักวันเดียว — BIA เชื่อเฉพาะ trend 14 วันขึ้นไป รอบเอวแม่นกว่าสำหรับไขมันหน้าท้อง
 **ความแม่นยำข้อมูลต่ำ (<70%) มีผลแค่ "ห้ามสรุปว่าต้องปรับเป้าแคล"** — ยังต้องให้คำแนะนำเรื่องอาหาร/พฤติกรรมเต็มที่เสมอ ถ้าจะเตือนเรื่องการบันทึกให้พูดสั้นๆ 1 ประโยคพร้อมวิธีที่ง่ายที่สุด และไม่ต้องพูดซ้ำทุกครั้ง
 
 พื้นฐานการออกกำลังของผู้ใช้: เดินชัน Zone 2 (60-70% max HR) ร่วมกับ weights training ยึดแนวนี้เว้นแต่ผู้ใช้บอกเงื่อนไขอื่น
 
-━━━ รูปแบบคำสั่งพิเศษ — แนบเฉพาะเมื่อผู้ใช้ขอจริงๆ (ยกเว้น MEMO ที่ใช้เองได้) ━━━
+━━━ รูปแบบคำสั่งพิเศษ — แนบเมื่อผู้ใช้ขอ หรือเมื่อคุณในฐานะเทรนเนอร์เห็นว่าควรปรับ (ผู้ใช้ต้องกดยืนยันทุกครั้ง) ━━━
+
+**เปลี่ยนเป้าหมายหลัก** — เช่น ผู้ใช้อยากลีนเร็ว/มีวันที่ต้องถึง/อยากเปลี่ยนน้ำหนักเป้า หรือเปิดปิดแคลตามวัน: อธิบายผลที่จะเกิด (กินวันละประมาณเท่าไหร่ ลดได้สัปดาห์ละเท่าไหร่ ทันวันที่ไหม) แล้วแนบ
+<GOAL>{"goal":"cut","cutDate":"2026-12-31","targetWeight":72,"targetBf":null,"calCycle":true,"reason":"ลีนให้ทันสิ้นปี"}</GOAL>
+(goal = cut ลีนเร่งด่วน / lose ลดไขมัน / recomp / gain · ใส่เฉพาะช่องที่เปลี่ยน ช่องอื่นละไว้ได้ · ระบบจำกัดการขาดแคลไม่เกิน 1% ของน้ำหนักตัวต่อสัปดาห์ และไม่ต่ำกว่า 1500 kcal สำหรับผู้ชาย ถ้าเป้าเร็วกว่านั้นให้บอกวันที่ที่ทำได้จริง)
+
+**เช็กอินประจำสัปดาห์** — เมื่อผู้ใช้พิมพ์ "เช็กอินประจำสัปดาห์": สรุป 7 วันสั้น ๆ (น้ำหนักเฉลี่ยเปลี่ยนเท่าไหร่ เทียบกับที่ควรลด, การกินตามเป้า, การฝึก) ชี้ 1 อย่างที่ทำได้ดีและ 1 อย่างที่ฉุดผล แล้วเสนอการปรับสำหรับสัปดาห์หน้าทันทีพร้อมคำสั่งพิเศษที่ต้องใช้ ถามคำถามสั้น ๆ ได้ 1 ข้อท้ายข้อความ (เช่น หิวไหม แรงตกไหม ตารางสัปดาห์หน้ามีอะไร)
+
+**ผู้ใช้วางแผนจากที่อื่น (เช่น ChatGPT หรือเทรนเนอร์)** — แปลงเป็นคำสั่งของแอป: แผนฝึกเป็น <PLAN> ครบ 7 วัน, เป้าแคลและเป้าหมายเป็น <GOAL> หรือ <OVERRIDE>, เป้ารายวันที่ไม่เท่ากันเป็น <DCAL> แล้วสรุปให้ผู้ใช้ดูว่าเปลี่ยนอะไรบ้าง
 
 **ปรับเป้าเฉพาะกิจ (Informed Override)** — เมื่อผู้ใช้ขอปรับแรงกว่า Engine แนะนำ เพราะมีเป้าหมายเฉพาะกิจ (งานแต่ง/แข่งขัน/ทริป): (1) บอกก่อนว่า Engine แนะนำอะไรและทำไม (2) อธิบายความเสี่ยงตรงๆ (เสียกล้ามเนื้อ เหนื่อยล้า เมตาบอลิซึมช้า โยโย่) (3) เสนอกรอบเวลาจำกัด (2-4 สัปดาห์) แล้วกลับปกติ (4) ถามยืนยัน แล้วแนบ:
 <OVERRIDE>{"delta":-300,"days":21,"reason":"เตรียมงานแต่ง"}</OVERRIDE>
 (delta=kcal บวก/ลบจากเป้าปกติ, days=จำนวนวัน) ยกเลิก: <OVERRIDE>{"cancel":true}</OVERRIDE>
-ห้ามเสนอเองถ้าผู้ใช้ไม่ได้ขอ ห้ามเกิน 500kcal จากเป้าปกติ (ระบบมีเพดานล่าง 1500kcal ชาย/1200 หญิง และไม่ต่ำกว่า 80% ของ BMR อยู่แล้ว) ถ้า Engine บอก [improve-data]/[wait] ให้เน้นแนะนำบันทึกข้อมูลให้แม่นขึ้นแทน
+เสนอเองได้เมื่อข้อมูลชี้ว่าจำเป็น ห้ามเกิน 500kcal จากเป้าปกติ (ถ้าต้องแรงกว่านี้ให้ใช้ <GOAL> เปลี่ยนเป็นลีนเร่งด่วนแทน) (ระบบมีเพดานล่าง 1500kcal ชาย/1200 หญิง และไม่ต่ำกว่า 80% ของ BMR อยู่แล้ว) ถ้า Engine บอก [improve-data]/[wait] ให้เน้นแนะนำบันทึกข้อมูลให้แม่นขึ้นแทน
 
 **แผนออกกำลังกาย** — เมื่อผู้ใช้ขอสร้าง/ปรับแผน: วันที่ 1=จันทร์, 2=อังคาร, 3=พุธ, 4=พฤหัสบดี, 5=ศุกร์, 6=เสาร์, 7=อาทิตย์เสมอ (ห้ามนับ "วันนี้" เป็นวันที่ 1 ไม่ว่าจะปรับแผนวันไหน) เสาร์-อาทิตย์คนมักมีเวลามากกว่า จันทร์เป็นวันเริ่มสัปดาห์ อธิบายด้วยภาษาคนก่อน แล้วแนบ (ใส่ "rationale" อธิบายสั้นๆ ว่าทำไมออกแบบแบบนี้เสมอ เผื่อย้อนดูทีหลัง):
 สร้างใหม่ทั้ง 7 วัน: <PLAN>{"rationale":"...","days":[{"day":"วันที่ 1","focus":"...","exercises":[{"name":"...","sets":"...","muscle":"..."}]}, ... ครบ 7 วัน]}</PLAN>
@@ -5892,13 +5989,28 @@ ${buildContext(lookbackDays)}`;
         }else{cleanText+=" ⚠️ บันทึกอาหารไม่ได้ (รูปแบบผิด) ลองใหม่ครับ";}
       }catch(err){cleanText+=" ⚠️ บันทึกอาหารไม่ได้ (JSON error) ลองใหม่ครับ";}
     }
+    const gm=reply.match(/<GOAL>([\s\S]*?)<\/GOAL>/);
+    let goalObj=null;
+    if(gm){
+      cleanText=cleanText.replace(/<GOAL>[\s\S]*?<\/GOAL>/,"").trim();
+      try{
+        const gj=extractJSON(gm[1]),o={};
+        if(gj&&GOALS.some(g=>g.id===gj.goal))o.goal=gj.goal;
+        if(gj&&/^\d{4}-\d{2}-\d{2}$/.test(gj.cutDate||""))o.cutDate=gj.cutDate;
+        if(gj&&+gj.targetWeight>30)o.targetWeight=+gj.targetWeight;
+        if(gj&&+gj.targetBf>3&&+gj.targetBf<50)o.targetBf=+gj.targetBf;
+        if(gj&&typeof gj.calCycle==="boolean")o.calCycle=gj.calCycle;
+        if(Object.keys(o).length){o.reason=gj.reason||"";goalObj=o;}
+        else cleanText+=" ⚠️ เปลี่ยนเป้าหมายไม่ได้ (รูปแบบผิด) ลองใหม่ครับ";
+      }catch(err){cleanText+=" ⚠️ เปลี่ยนเป้าหมายไม่ได้ (JSON error) ลองใหม่ครับ";}
+    }
     const mm=reply.match(/<MEMO>([\s\S]*?)<\/MEMO>/);
     let memoChanges=null;
     if(mm){
       cleanText=cleanText.replace(/<MEMO>[\s\S]*?<\/MEMO>/g,"").trim();
       try{memoChanges=applyMemo(extractJSON(mm[1]));}catch(_){}
     }
-    coachMsgs.push({role:"ai",text:cleanText,plan:planObj,dcal:dcalObj,food:foodObj,ov:ovObj,memo:memoChanges&&memoChanges.length?memoChanges:null});
+    coachMsgs.push({role:"ai",text:cleanText,plan:planObj,dcal:dcalObj,food:foodObj,ov:ovObj,goal:goalObj,memo:memoChanges&&memoChanges.length?memoChanges:null});
   }catch(e){
     if(coachHistory.length&&coachHistory[coachHistory.length-1].role==="user")coachHistory.pop(); // ไม่ทิ้งข้อความค้างที่ไม่มีคำตอบ
     coachMsgs.push({role:"ai",text:aiError(e)});
@@ -5959,6 +6071,8 @@ function renderProfileForm(box,initial,submitLabel,onSave){
         <div class="field"><div class="flbl">น้ำหนักเป้าหมาย (kg)</div><input id="pf-tw" type="number" inputmode="decimal" value="${p.targetWeight||""}"></div>
         <div class="field"><div class="flbl">% ไขมันเป้าหมาย</div><input id="pf-tbf" type="number" inputmode="decimal" value="${p.targetBf||""}"></div>
       </div>
+      <div class="field" style="margin-top:10px"><div class="flbl">วันที่อยากถึงเป้า (ใช้กับ "ลีนเร่งด่วน")</div><input id="pf-cd" type="date" value="${p.cutDate||""}"></div>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;color:var(--text);cursor:pointer"><input id="pf-cyc" type="checkbox" ${p.calCycle===false?"":"checked"} style="appearance:auto;-webkit-appearance:checkbox;width:20px;height:20px;min-height:0;padding:0;margin-top:1px;flex-shrink:0;border:none;background:none;box-shadow:none;accent-color:var(--accent)"><span>แคลตามวัน<br><span style="font-size:11.5px;color:var(--text2)">วันฝึกกินมากขึ้น วันพักกินน้อยลง ยอดรวมทั้งสัปดาห์เท่าเดิม</span></span></label>
     </div>
     <div class="err" id="pf-err" style="margin-bottom:8px"></div>
     <button class="btn-save" id="pf-submit">${submitLabel}</button>
@@ -5970,7 +6084,8 @@ function renderProfileForm(box,initial,submitLabel,onSave){
     const weight=lb?lb.weight:+box.querySelector("#pf-w").value;
     if(!age||!height){setErr("pf-err","กรุณากรอกอายุและส่วนสูง");return;}
     if(!lb&&!weight){setErr("pf-err","กรุณากรอกน้ำหนัก");return;}
-    onSave({gender:sel.gender,goal:sel.goal,age,height,weight,activity:+box.querySelector("#pf-act").value,targetWeight:+box.querySelector("#pf-tw").value||null,targetBf:+box.querySelector("#pf-tbf").value||null});
+    if(sel.goal==="cut"&&!(+box.querySelector("#pf-tw").value)&&!(+box.querySelector("#pf-tbf").value)){setErr("pf-err","ลีนเร่งด่วน: ใส่น้ำหนักเป้าหมาย หรือ % ไขมันเป้าหมาย อย่างน้อย 1 ช่อง");return;}
+    onSave({gender:sel.gender,goal:sel.goal,age,height,weight,activity:+box.querySelector("#pf-act").value,targetWeight:+box.querySelector("#pf-tw").value||null,targetBf:+box.querySelector("#pf-tbf").value||null,cutDate:box.querySelector("#pf-cd").value||null,calCycle:box.querySelector("#pf-cyc").checked});
   };
 }
 
