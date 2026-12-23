@@ -1908,7 +1908,7 @@ function closeGuide(){
 }
 
 const MODEL="claude-sonnet-5";
-const APP_VERSION="2026.12.23.2"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
+const APP_VERSION="2026.12.23.3"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
 
 /* ── storage ── */
 const LS={
@@ -3011,18 +3011,48 @@ function avLevel(bf,bmi){
   else{const b=bmi??24;i=[27,25,23].findIndex(x=>b>=x);if(i<0)i=3;i=Math.min(i,n-1);}
   return i;
 }
+/* เพิ่มแสงเงาให้ภาพดูนูน: ใช้ขอบตัวคนสร้างผิวโค้งแล้วคำนวณแสงบนแคนวาส (ไม่แก้หน้าหรือรูปร่าง) · จำผลไว้ในหน่วยความจำ ไม่บันทึกลงเครื่อง */
+const _avLit=new Map();
+function avLight(src){
+  const hit=_avLit.get(src);if(hit)return hit.url||src;
+  const st={url:null};_avLit.set(src,st);
+  const im=new Image();
+  im.onload=()=>{try{
+    const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0);
+    const d=x.getImageData(0,0,W,H),p=d.data,k=H/396,r=Math.max(1,Math.round(7*k));
+    let A=new Float32Array(W*H),B=new Float32Array(W*H);for(let i=0;i<A.length;i++)A[i]=p[i*4+3]/255;
+    const al=A.slice(),n=2*r+1;
+    for(let q=0;q<3;q++){
+      for(let y=0;y<H;y++){let s=0;const o=y*W;for(let i=0;i<=r&&i<W;i++)s+=A[o+i];for(let i=0;i<W;i++){B[o+i]=s/n;if(i+r+1<W)s+=A[o+i+r+1];if(i-r>=0)s-=A[o+i-r];}}
+      for(let i=0;i<W;i++){let s=0;for(let y=0;y<=r&&y<H;y++)s+=B[y*W+i];for(let y=0;y<H;y++){A[y*W+i]=s/n;if(y+r+1<H)s+=B[(y+r+1)*W+i];if(y-r>=0)s-=B[(y-r)*W+i];}}
+    }
+    const L=[-.415,-.374,.829],g=11*k,ox=Math.max(1,Math.round(1.6*k)),oy=Math.round(k);
+    for(let y=0;y<H;y++)for(let i=0;i<W;i++){
+      const o=y*W+i,j=o*4;if(!p[j+3])continue;
+      const gx=(A[y*W+Math.min(W-1,i+1)]-A[y*W+Math.max(0,i-1)])*.5*g,gy=(A[Math.min(H-1,y+1)*W+i]-A[Math.max(0,y-1)*W+i])*.5*g;
+      const df=Math.max(0,(-gx*L[0]-gy*L[1]+L[2])/Math.hypot(gx,gy,1))*1.12,m=.34+.72*Math.min(1.1,df);
+      const e=i>=ox&&y>=oy?al[o-ox-oy*W]:0,rim=.42*Math.max(0,al[o]-e);
+      const R=p[j],G=p[j+1],Bl=p[j+2],Y=.213*R+.715*G+.072*Bl;
+      for(let q=0;q<3;q++){const v=(Y+(p[j+q]-Y)*1.12)*m;p[j+q]=v+(255-v)*rim;}
+    }
+    x.putImageData(d,0,0);st.url=c.toDataURL("image/png");
+    document.querySelectorAll("image[data-avlit]").forEach(e=>{if(e.getAttribute("href")===src)e.setAttribute("href",st.url);});
+  }catch(e){console.warn("avLight",e);}};
+  im.src=src;return src;
+}
 function avImgSVG(lv,fill,w){
-  const src=avPack().imgs[lv].data,u="ai"+(++_avN);
-  const img=`<image href="${src}" x="0" y="3" width="200" height="390" preserveAspectRatio="xMidYMid meet"/>`;
-  const ground=`<ellipse cx="100" cy="391" rx="46" ry="5" fill="rgba(0,0,0,.34)" filter="url(#fxSoft)"/>`;
-  if(fill==null)return`<svg viewBox="0 0 200 400" width="${w||130}" height="${(w||130)*2}" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto" role="img" aria-label="ภาพอวาตาร์ของคุณ ระดับ ${lv+1}">${ground}${img}</svg>`;
-  const pct=Math.max(0,Math.min(1,fill)),lvl=+(390-pct*384).toFixed(1);
-  return`<svg viewBox="0 0 200 400" width="134" height="268" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto" role="img" aria-label="ภาพอวาตาร์เติมสีตามแคลที่กินแล้ว ${Math.round(pct*100)} เปอร์เซ็นต์ของเป้า">
-    <defs><clipPath id="${u}lo"><rect x="-10" y="${lvl}" width="220" height="420"/></clipPath><clipPath id="${u}hi"><rect x="-10" y="-10" width="220" height="${lvl+10}"/></clipPath></defs>
-    ${ground}
-    <g clip-path="url(#${u}hi)"><g style="filter:grayscale(1) brightness(.6);opacity:.5">${img}</g></g>
-    <g clip-path="url(#${u}lo)">${img}</g>
-    ${pct>0&&pct<1?`<line x1="14" y1="${lvl}" x2="186" y2="${lvl}" stroke="var(--accent2)" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>`:""}
+  const src=avLight(avPack().imgs[lv].data),u="ai"+(++_avN);
+  const img=y=>`<image data-avlit href="${src}" x="0" y="${y}" width="200" height="390" preserveAspectRatio="xMidYMid meet"/>`;
+  const shade=(id,rx,ry,cy)=>`<radialGradient id="${u}g"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".55" stop-color="#000" stop-opacity=".26"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><ellipse cx="103" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${u}g)"/>`;
+  if(fill==null)return`<svg viewBox="0 0 200 400" width="${w||130}" height="${(w||130)*2}" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto" role="img" aria-label="ภาพอวาตาร์ของคุณ ระดับ ${lv+1}">${shade(u,58,8,391)}${img(3)}</svg>`;
+  /* วงแหวนรอบแท่น = แคลที่กินแล้วเทียบเป้า */
+  const over=fill>1,p=Math.max(0,Math.min(1,fill)),C=2*Math.PI*62;
+  return`<svg viewBox="-6 -4 212 422" width="168" height="334" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 -16px;overflow:visible;flex-shrink:0" role="img" aria-label="ภาพอวาตาร์ของคุณ วงแหวนแสดงว่ากินแล้ว ${Math.round(fill*100)} เปอร์เซ็นต์ของเป้า">
+    <defs><radialGradient id="${u}h"><stop offset="0" stop-color="var(--accent)" stop-opacity=".30"/><stop offset=".55" stop-color="var(--accent)" stop-opacity=".10"/><stop offset=".85" stop-color="var(--accent)" stop-opacity=".02"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="100" cy="185" rx="128" ry="205" fill="url(#${u}h)"/>
+    <g transform="translate(100 388) scale(1 .27)"><circle r="74" fill="var(--card)" stroke="var(--border)" stroke-width="2"/><circle r="62" fill="none" stroke="var(--bg3)" stroke-width="11"/>${p>0?`<circle r="62" fill="none" stroke="${over?"var(--red)":"var(--accent)"}" stroke-width="11" stroke-linecap="${p<1?"round":"butt"}" stroke-dasharray="${(p*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(90)"/>`:""}</g>
+    ${shade(u,56,9,386)}${img(0)}
   </svg>`;
 }
 function importAvatarPack(file,done){
