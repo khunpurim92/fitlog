@@ -1160,6 +1160,419 @@ function exFigureAt(key,t){
 function diagramKeyOf(name){const k=getDiagramKey(name);return k&&P[k]?k:null;}
 
 /* ══════════════════════════════════════
+   หุ่น 3 มิติสาธิตท่าฝึก (F3): คำนวณเองด้วย WebGL ไม่ใช้โมเดลภายนอก · ถ้าเครื่องไม่รองรับจะกลับไปใช้ภาพวาดเดิม
+   หน่วยเป็นเมตร · x = ด้านหน้า, y = ขึ้น, z = ด้านข้าง (s=1 ข้างที่ใกล้กล้อง) · t = 0..1 จังหวะของท่า
+══════════════════════════════════════ */
+const F3=(()=>{
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
+ dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),nrm=a=>mul(a,1/(len(a)||1)),mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t),
+ crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],L=(a,b,t)=>a+(b-a)*t,R=Math.PI/180;
+function ik(a,t,l1,l2,pole){let d=sub(t,a),n=len(d);const mx=(l1+l2)*.997;if(n>mx){d=mul(d,mx/n);n=mx;t=add(a,d);}
+ const u=nrm(d),x=(l1*l1-l2*l2+n*n)/(2*n),h=Math.sqrt(Math.max(0,l1*l1-x*x));let p=sub(pole,mul(u,dot(pole,u)));p=nrm(p);
+ return{mid:add(a,add(mul(u,x),mul(p,h))),end:t,pole:p};}
+const G={quads:1,glutes:2,hams:3,calves:4,chest:5,back:6,shoulder:7,biceps:8,triceps:9,abs:10,lowback:11,hair:12,shoe:13};
+const NS=50,NC=9,NB=5;
+/* ท่าทาง → ชิ้นส่วนร่างกาย (กรวยมน) · body = สัดส่วนจริง (ไม่บังคับ) */
+function build(ps,body){
+ const S=[],W=body||{w:1,h:1,c:1,n:1,th:1,a:1,bl:0},c=(a,ra,b,rb,g=0)=>S.push([...a,ra,...b,rb,g]);
+ const th=ps.lean*R,up=ps.frame?ps.frame.up:[Math.sin(th),Math.cos(th),0],lat=ps.frame?ps.frame.lat:[0,0,1],fw=crs(up,lat),pv=[ps.pelvis[0],ps.pelvis[1],0];
+ const fl=(ps.flex||0)*R,tw=(ps.twist||0)*R,u2=add(mul(up,Math.cos(fl)),mul(fw,Math.sin(fl))),f2=add(mul(fw,Math.cos(fl)),mul(up,-Math.sin(fl)));
+ const T=(f,u,z)=>{if(tw){const k=Math.max(0,Math.min(1,(u-.05)/.2)),a=tw*k,F=f*Math.cos(a)-z*Math.sin(a);z=f*Math.sin(a)+z*Math.cos(a);f=F;}
+  if(fl&&u>.15)return add(add(pv,mul(up,.15)),add(add(mul(f2,f),mul(u2,u-.15)),mul(lat,z)));return add(pv,add(add(mul(fw,f),mul(up,u)),mul(lat,z)));};
+ const H2=[];
+ for(const s of[-1,1]){
+  c(T(0,.02,s*.065*W.h),.098*W.h,T(.005+.030*W.bl,.17,s*.055*W.w),.088*W.w);
+  c(T(.030*W.bl,.17,s*.052*W.w),.088*W.w,T(-.005,.36,s*.085*W.c),.106*W.c);
+  c(T(-.055*W.w,.17,s*.045),.05,T(-.06*W.h,.02,s*.05),.055,G.lowback);
+  c(T(-.035,.25,s*.105*W.c),.050,T(-.045,.42,s*.135),.066,G.back);
+  c(T(-.06,.40,s*.05),.048,T(-.035,.50,s*.05),.036,G.back);
+  c(T(.062*W.c,.385,s*.055),.057,T(.045*W.c,.41,s*.13),.056,G.chest);
+  c(T(.075*W.w+.062*W.bl,.105,s*.03),.036+.034*W.bl,T(.082*W.c,.29,s*.032),.036,G.abs);
+  c(T(-.055*W.h,0,s*.075*W.h),.088*W.h,T(-.045*W.h,-.05,s*.085*W.h),.080*W.h,G.glutes);
+  c(T(-.01,.50,s*.04),.045,T(-.005,.455,s*.15),.047);
+  const sh=T(0,.435,s*.185),A=ik(sh,ps.hand(s,T),.285,.255,nrm(ps.elbow(s,T))),dir=nrm(sub(A.end,A.mid)),bk=A.pole,a=W.a;
+  c(T(0,.445,s*.18),.062*a,mix(sh,A.mid,.34),.050*a,G.shoulder);
+  c(sh,.046*a,A.mid,.036*a);
+  c(add(mix(sh,A.mid,.28),mul(bk,-.016)),.040*a,add(mix(sh,A.mid,.76),mul(bk,-.014)),.036*a,G.biceps);
+  c(add(mix(sh,A.mid,.22),mul(bk,.016)),.041*a,add(mix(sh,A.mid,.74),mul(bk,.012)),.035*a,G.triceps);
+  c(A.mid,.037*a,mix(A.mid,A.end,.35),.040*a);c(mix(A.mid,A.end,.35),.040*a,A.end,.025);
+  const hd=ps.handDir&&ps.handDir(s)?nrm(ps.handDir(s)):dir;c(A.end,.027,add(A.end,mul(hd,.065)),.032);
+  H2.push({c:add(A.end,mul(hd,.055)),dir:hd,n:nrm(crs(hd,[0,0,1]))});
+  const hip=T(0,-.01,s*.095*(.5+.5*W.h)),K=ik(hip,ps.foot(s),.43,.42,nrm(ps.knee(s))),f=K.pole,q=W.th;
+  c(hip,.082*q,K.mid,.050);
+  c(add(mix(hip,K.mid,.18),mul(f,.026)),.058*q,add(mix(hip,K.mid,.82),mul(f,.012)),.045,G.quads);
+  c(add(mix(hip,K.mid,.20),mul(f,-.028)),.055*q,add(mix(hip,K.mid,.85),mul(f,-.012)),.038,G.hams);
+  c(K.mid,.050,K.end,.032);
+  c(add(mix(K.mid,K.end,.14),mul(f,-.020)),.044,add(mix(K.mid,K.end,.46),mul(f,-.016)),.037,G.calves);
+  const td=nrm(ps.toe?ps.toe(s):[1,-.05,s*.2]),hl=nrm(sub([0,-1,0],mul(td,-td[1]||0))),dn=Math.abs(td[1])>.6?mul(td,0):[0,-.03,0];
+  c(add(K.end,add(mul(td,-.045),dn)),.036,add(K.end,add(mul(td,.15),mul(dn,.87))),.030,G.shoe);
+ }
+ const ha=(ps.head||0)*R,U=fl?u2:up,F0=fl?f2:fw,hu=add(mul(U,Math.cos(ha)),mul(F0,Math.sin(ha))),hf=add(mul(F0,Math.cos(ha)),mul(U,-Math.sin(ha))),nb=T(-.01,.49,0),
+  tw2=v=>v,H=(f,u,z=0)=>add(nb,add(add(mul(tw2(hf),f),mul(hu,u)),mul(lat,z)));
+ c(nb,.054*W.n,H(.012,.10),.050*W.n);c(H(.006,.225),.086,H(.030,.158),.060);c(H(.030,.205),.066,H(.044,.140),.040);
+ c(H(-.016,.258),.074,H(-.036,.205),.066,G.hair);
+ for(const s of[-1,1])c(H(0,.185,s*.083),.014,H(0,.200,s*.085),.016);
+ return{segs:S,h:H2};
+}
+/* อุปกรณ์: C=[ศูนย์กลาง,ครึ่งยาว,แกน,รัศมี,วัสดุ] (รัศมีติดลบ=ทรงกลม) · B=[x,y,z,มุม,ครึ่งขนาด x y z,วัสดุ] */
+const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],DN=[0,-1,0];
+const db=(c,a)=>[[c,.10,a,.014,1],[add(c,mul(a,.105)),.042,a,.066,2],[add(c,mul(a,-.105)),.042,a,.066,2]];
+const bar=(c,r=.20)=>[[c,.80,Z,.014,1],[add(c,[0,0,.60]),.03,Z,r,2],[add(c,[0,0,-.60]),.03,Z,r,2]];
+const kb=(c,d)=>[[c,.05,Z,.015,2],[add(c,mul(d,.115)),0,Y,-.088,2],[add(c,mul(d,.045)),.045,d,.03,2]];
+const each=(h,a)=>[].concat(...h.map(x=>db(x.c,typeof a==="function"?a(x):a)));
+const midH=h=>mix(h[0].c,h[1].c,.5);
+const FLAT=(x=-.30,z=0)=>[[x,.425,z,0,.60,.018,.125,3],[x-.45,.2,z,0,.018,.2,.10,4],[x+.45,.2,z,0,.018,.2,.10,4]];
+const CROSS=x=>[[x,.425,0,0,.125,.018,.50,3],[x,.2,.36,0,.09,.2,.018,4],[x,.2,-.36,0,.09,.2,.018,4]];
+const INC=[[.10,.425,0,0,.15,.018,.125,3],[-.33,.70,0,135*R,.40,.018,.125,3],[.12,.2,0,0,.018,.2,.10,4],[-.36,.29,0,0,.018,.29,.10,4]];
+/* ท่าพื้นฐานใช้ซ้ำ */
+const kF=s=>[1,0,s*.2],stand={pelvis:[0,.925],lean:0,foot:s=>[0,.085,s*.13],knee:kF};
+const hang=s=>[.03,.83,s*.26],eB=s=>[-1,.1,s*.3];
+const lieB={pelvis:[.02,.565],lean:-90,foot:s=>[.50,.085,s*.25],knee:s=>[.6,1,s*.1]};
+const inc={pelvis:[.05,.56],lean:-45,head:12,foot:s=>[.50,.085,s*.24],knee:s=>[.6,1,s*.1]};
+const seat={pelvis:[-.05,.565],lean:0,foot:s=>[.40,.085,s*.20],knee:s=>[1,.8,s*.1]};
+const floorB={pelvis:[.02,.12],lean:-90,foot:s=>[.45,.085,s*.15],knee:()=>[.2,1,0]};
+const sq=(t,ln=27)=>({pelvis:[L(0,-.27,t),L(.925,.50,t)],lean:L(2,ln,t),head:L(0,-ln*.7,t),foot:s=>[0,.085,s*.17],knee:s=>[1,0,s*.38],toe:s=>[1,-.05,s*.38]});
+const hinge=(t,ln=72)=>({pelvis:[L(0,-.24,t),L(.92,.86,t)],lean:L(2,ln,t),head:L(0,-35,t),foot:s=>[0,.085,s*.12],knee:s=>[1,0,s*.08]});
+const prone=(a,ax=-.90,ay=.16)=>{const q=a*R;return{pelvis:[ax+Math.cos(q)*.86,ay+Math.sin(q)*.86],lean:90-a,head:-18,foot:s=>[ax,ay,s*.08],knee:()=>[.1,-1,0],toe:()=>[.35,-1,0]};};
+const oneArm={pelvis:[-.28,.91],lean:78,head:-30,foot:s=>s>0?[-.25,.085,.17]:[-.64,.56,-.12],knee:s=>s>0?[1,0,.1]:[1,-.6,0],toe:s=>s>0?[1,-.05,.1]:[-1,-.15,0]};
+const bend={pelvis:[-.17,.845],lean:62,head:-38,foot:s=>[-.02,.085,s*.14],knee:s=>[1,0,s*.12]};
+const split=(t)=>({pelvis:[L(-.03,-.02,t),L(.83,.50,t)],lean:4,foot:s=>s>0?[.35,.085,.10]:[-.42,.15,-.10],knee:s=>s>0?[1,1,.05]:[.6,-1,0],toe:s=>s>0?[1,-.05,.1]:[.35,-1,0]});
+const armsAt=(p,dx=.03)=>s=>[p[0]+dx,p[1]+.435-.525,s*.26];
+const press=(y,t)=>({hand:s=>mix([.09,y+.535,s*.30],[.02,y+.935,s*.17],t),elbow:s=>[.35,-1,s*.75],handDir:()=>Y});
+/* key: [กล้ามหลัก, กล้ามรอง, จุดสำคัญ 3 ข้อ, pose(t), gear(t,h), box(t), มุมกล้อง, อุปกรณ์] */
+const E={};
+const D=(k,name,th,pri,sec,cue,eq,pose,gear,box,yaw,pitch)=>E[k]={name,th,pri:pri.split(" "),sec:sec?sec.split(" "):[],cue:cue.split("|"),eq:eq?eq.split(" "):[],pose,gear,box,yaw:yaw||.9,pitch:pitch||.2};
+// ── ขา/ก้น ──
+D("goblet","Goblet Squat","สควอทถือดัมเบล","quads glutes","hams abs","หลังตรง อกเปิด|เข่าไปทางเดียวกับปลายเท้า|ลงจนต้นขาขนานพื้น","db",t=>({...sq(t),hand:(s,T)=>T(.22,.36,s*.045),elbow:s=>[.1,-1,s*.25],handDir:s=>[.25,1,-s*.2]}),(t,h)=>db(add(midH(h),[.015,-.05,0]),[Math.sin(L(2,27,t)*R),Math.cos(L(2,27,t)*R),0]));
+D("kbgoblet","Kettlebell Goblet Squat","สควอทถือเคทเทิลเบล","quads glutes","hams abs","ถือชิดอกด้วยสองมือ|เข่าไปทางเดียวกับปลายเท้า|ลงจนต้นขาขนานพื้น","kb",E.goblet.pose,(t,h)=>kb(midH(h),DN));
+D("squat","Barbell Squat","สควอทบาร์เบล","quads glutes","hams lowback","บาร์วางบนบ่า ไม่ใช่คอ|เกร็งท้องก่อนลง|น้ำหนักลงกลางเท้า","barbell",t=>({...sq(t,38),hand:(s,T)=>T(-.03,.45,s*.36),elbow:s=>[-.4,-1,s*.1],handDir:()=>[-.3,1,0]}),(t,h)=>bar(midH(h)));
+D("bwsquat","Bodyweight Squat","สควอทมือเปล่า","quads glutes","hams","เหยียดแขนช่วยทรงตัว|เข่าไปทางเดียวกับปลายเท้า|ลงช้า 3 วินาที","",t=>({...sq(t),hand:(s,T)=>mix([.16,.92,s*.23],add(T(0,.42,0),[.52,.02,s*.14]),t),elbow:s=>[-.5,-1,s*.5]}));
+D("lunge","Dumbbell Lunge","ลันจ์ถือดัมเบล","quads glutes","hams","ก้าวยาวพอให้เข่าหน้างอ 90 องศา|เข่าหลังเกือบแตะพื้น|ลำตัวตั้งตรง","db",t=>{const p=split(t);return{...p,hand:armsAt(p.pelvis),elbow:eB};},(t,h)=>each(h,X));
+D("bwlunge","Bodyweight Lunge","ลันจ์มือเปล่า","quads glutes","hams","ก้าวยาวพอให้เข่าหน้างอ 90 องศา|เข่าหลังเกือบแตะพื้น|ลำตัวตั้งตรง","",t=>({...split(t),hand:(s,T)=>T(.02,.13,s*.19),elbow:s=>[-.6,0,s]}));
+const bul=t=>({pelvis:[L(-.05,-.10,t),L(.82,.55,t)],lean:L(5,14,t),foot:s=>s>0?[.28,.085,.10]:[-.64,.52,-.10],knee:s=>s>0?[1,1,.05]:[.5,-1,0],toe:s=>s>0?[1,-.05,.1]:[-1,-.3,0]});
+D("bulgarian","Bulgarian Split Squat","สควอทขาเดียว วางเท้าหลังบนม้านั่ง","quads glutes","hams","หลังเท้าวางบนม้านั่ง|ลงตรง ๆ น้ำหนักที่ขาหน้า|เข่าหน้าไม่บิดเข้าใน","db bench",t=>{const p=bul(t);return{...p,hand:(s,T)=>add(T(0,.435,s*.24),[.02,-.52,0]),elbow:eB};},(t,h)=>each(h,X),()=>CROSS(-.72));
+D("stepup","Dumbbell Step-up","ก้าวขึ้นม้านั่ง","quads glutes","hams calves","วางเต็มฝ่าเท้าบนม้านั่ง|ดันด้วยขาบน ไม่ถีบขาล่าง|ลงช้า ๆ","db bench",t=>({pelvis:[L(.02,.36,t),L(.88,1.325,t)],lean:L(14,2,t),foot:s=>s>0?[.38,.53,.10]:mix([-.05,.085,-.10],[.22,.70,-.10],t),knee:s=>[1,.3,s*.1],hand:(s,T)=>add(T(0,.435,s*.25),[.02,-.52,0]),elbow:eB}),(t,h)=>each(h,X),()=>CROSS(.42));
+D("deadlift","Barbell Deadlift","เดดลิฟต์บาร์เบล","hams glutes","lowback back quads","หลังตรงตลอด|บาร์ชิดขา|ดันพื้นด้วยเท้าแล้วเหยียดสะโพก","barbell",t=>({pelvis:[L(-.28,0,t),L(.60,.925,t)],lean:L(55,0,t),head:L(-30,0,t),foot:s=>[0,.085,s*.13],knee:kF,hand:s=>mix([.10,.31,s*.24],[.09,.82,s*.24],t),elbow:eB}),(t,h)=>bar(midH(h),.21));
+D("dbdeadlift","Dumbbell Deadlift","เดดลิฟต์ดัมเบล","hams glutes","lowback quads","หลังตรงตลอด|ดัมเบลอยู่ข้างเท้า|ดันพื้นแล้วเหยียดสะโพก","db",t=>({...E.deadlift.pose(t),hand:s=>mix([.10,.33,s*.25],[.04,.83,s*.25],t)}),(t,h)=>each(h,X));
+D("rdl","Dumbbell Romanian Deadlift","โรมาเนียนเดดลิฟต์","hams glutes","lowback","ดันสะโพกไปข้างหลัง|ดัมเบลชิดขาตลอด|เข่างอเล็กน้อย คงมุมเดิม","db",t=>({...hinge(t),hand:s=>mix([.125,.82,s*.17],[.175,.46,s*.17],t),elbow:s=>[-1,.2,s*.5],handDir:()=>DN}),(t,h)=>each(h,Z));
+D("bbrdl","Barbell Romanian Deadlift","โรมาเนียนเดดลิฟต์บาร์เบล","hams glutes","lowback","ดันสะโพกไปข้างหลัง|บาร์ชิดขาตลอด|เข่างอเล็กน้อย คงมุมเดิม","barbell",E.rdl.pose,(t,h)=>bar(midH(h)));
+D("slrdl","Single-Leg Romanian Deadlift","เดดลิฟต์ขาเดียว","hams glutes","lowback","สะโพกขนานพื้น ไม่บิด|ขาหลังเหยียดเป็นแนวเดียวกับหลัง|จ้องจุดบนพื้นช่วยทรงตัว","db",t=>({pelvis:[L(0,-.08,t),L(.925,.90,t)],lean:L(2,76,t),head:L(0,-30,t),foot:s=>s>0?[0,.085,.06]:mix([-.10,.13,-.10],[-.88,.98,-.10],t),knee:s=>s>0?[1,0,0]:[1,-.6,0],toe:s=>s>0?X:mix([1,-.4,0],[-.1,-1,0],t),hand:s=>mix([.05,.83,s*.24],[.35,.50,s*.20],t),elbow:eB}),(t,h)=>each(h,X));
+D("glutebridge","Glute Bridge","สะพานโค้งยกสะโพก","glutes","hams","ส้นเท้าใกล้ก้น|บีบก้นค้างด้านบน 1–2 วินาที|ไม่แอ่นหลังล่าง","",t=>({pelvis:[L(.02,-.01,t),L(.12,.36,t)],lean:L(-90,-120,t),head:L(0,28,t),foot:s=>[.40,.085,s*.14],knee:()=>[.2,1,0],hand:s=>[.08,.045,s*.30],elbow:s=>[0,.2,s]}),null,null,.85,.28);
+D("hipthrust","Dumbbell Hip Thrust","ฮิปทรัสต์พาดม้านั่ง","glutes","hams quads","สะบักพาดขอบม้านั่ง|ดันจนลำตัวขนานพื้น|เก็บคาง มองไปข้างหน้า","db bench",t=>({pelvis:[L(-.15,-.08,t),L(.28,.56,t)],lean:L(-50,-90,t),head:L(20,35,t),foot:s=>[.37,.085,s*.16],knee:()=>[.4,1,0],hand:(s,T)=>T(.165,.02,s*.20),elbow:s=>[-.4,-.5,s],handDir:s=>[0,0,-s]}),(t,h)=>db(midH(h),Z),()=>CROSS(-.60),.85,.28);
+D("calfraise","Dumbbell Calf Raise","เขย่งน่อง","calves","","ขึ้นสุดปลายเท้า|ค้าง 1 วินาที|ลงช้าจนรู้สึกยืด","db",t=>({...stand,pelvis:[L(0,.03,t),L(.955,1.03,t)],foot:s=>[0,L(.115,.19,t),s*.11],toe:()=>[1,L(.10,-.58,t),0],hand:s=>[.05,L(.86,.935,t),s*.26],elbow:eB}),(t,h)=>each(h,X),()=>[[.19,.03,0,0,.13,.028,.26,4]]);
+D("bwcalf","Bodyweight Calf Raise","เขย่งน่องมือเปล่า","calves","","ขึ้นสุดปลายเท้า|ค้าง 1 วินาที|ทำทีละขาถ้าง่ายไป","",t=>({...E.calfraise.pose(t),hand:(s,T)=>T(.02,.13,s*.19),elbow:s=>[-.6,0,s]}),null,E.calfraise.box);
+D("legpress","Leg Press","เลกเพรส","quads glutes","hams","หลังแนบเบาะตลอด|เท้ากว้างเท่าไหล่|ไม่ล็อกเข่าตอนดันสุด","machine",t=>{const f=mix([.33,.93],[.10,.72],t);return{pelvis:[-.25,.42],lean:-45,head:15,foot:s=>[f[0],f[1],s*.15],knee:s=>[-.6,1,s*.3],toe:()=>[-.62,.78,0],hand:s=>[-.18,.38,s*.30],elbow:s=>[-1,.2,s*.3]};},null,t=>{const f=mix([.33,.93],[.10,.72],t);return[[f[0]+.055,f[1]+.05,0,42*R,.02,.28,.30,4],[-.60,.56,0,135*R,.42,.02,.18,3],[-.20,.27,0,0,.20,.02,.18,3],[-.30,.12,0,0,.03,.13,.14,4]];});
+D("swing","Kettlebell Swing","เหวี่ยงเคทเทิลเบล","glutes hams","lowback shoulder","แรงมาจากสะโพก ไม่ใช่แขน|หลังตรงตลอด|เกร็งก้นตอนยืนสุด","kb",t=>({pelvis:[L(-.25,0,t),L(.78,.925,t)],lean:L(60,-2,t),head:L(-30,0,t),foot:s=>[0,.085,s*.22],knee:s=>[1,0,s*.3],toe:s=>[1,-.05,s*.3],hand:s=>mix([-.10,.56,s*.035],[.50,1.22,s*.035],t),elbow:s=>[0,-.4,s]}),(t,h)=>kb(midH(h),h[0].dir));
+// ── อก ──
+const bp={hand:null,elbow:s=>[.55,-.8,s*.9],handDir:()=>Y};
+D("dbbench","Dumbbell Bench Press","นอนดันดัมเบล","chest","triceps shoulder","สะบักหนีบ หลังแนบม้านั่ง|ข้อศอกกางราว 45–60 องศา|ลงจนต้นแขนขนานพื้น","db bench",t=>({...lieB,...bp,hand:s=>[L(-.44,-.36,t),L(1.07,.70,t),s*L(.17,.37,t)]}),(t,h)=>each(h,Z),()=>FLAT(),.75,.36);
+D("bench","Barbell Bench Press","นอนดันบาร์เบล","chest","triceps shoulder","สะบักหนีบ หลังแนบม้านั่ง|บาร์ลงกลางอก|มีคนช่วยเมื่อยกหนัก","barbell bench",t=>({...lieB,...bp,hand:s=>[L(-.42,-.33,t),L(1.02,.70,t),s*.36]}),(t,h)=>bar(midH(h)),()=>FLAT(),.75,.36);
+D("floor","Dumbbell Floor Press","นอนดันดัมเบลบนพื้น","chest","triceps shoulder","นอนราบ ชันเข่า|ลงจนต้นแขนแตะพื้นเบา ๆ|หยุดนิ่ง 1 วินาทีแล้วดันขึ้น","db",t=>({...floorB,...bp,hand:s=>[L(-.44,-.34,t),L(.63,.34,t),s*L(.17,.36,t)]}),(t,h)=>each(h,Z),null,.75,.38);
+D("incline","Incline Dumbbell Press","ดันดัมเบลม้านั่งเอียง","chest shoulder","triceps","ปรับพนักราว 30–45 องศา|ดันขึ้นตรงเหนืออกบน|ก้นไม่ลอยจากเบาะ","db bench",t=>({...inc,hand:s=>[L(-.22,-.13,t),L(1.37,1.02,t),s*L(.17,.37,t)],elbow:s=>[.3,-1,s*.9],handDir:()=>Y}),(t,h)=>each(h,Z),()=>INC,.75,.28);
+D("fly","Dumbbell Fly","ฟลายดัมเบล","chest","shoulder","ศอกงอเล็กน้อย คงมุมเดิม|กางออกจนอกรู้สึกยืด|เหมือนกอดต้นไม้ใหญ่","db bench",t=>({...lieB,hand:s=>mix([-.43,1.05,s*.13],[-.42,.62,s*.68],t),elbow:s=>[.2,-1,s*.8]}),(t,h)=>each(h,X),()=>FLAT(),.6,.36);
+D("inclinefly","Incline Dumbbell Fly","ฟลายม้านั่งเอียง","chest","shoulder","ศอกงอเล็กน้อย คงมุมเดิม|กางออกจนอกรู้สึกยืด|ใช้น้ำหนักเบากว่าท่าดัน","db bench",t=>({...inc,hand:s=>mix([-.20,1.36,s*.13],[-.18,.92,s*.67],t),elbow:s=>[.2,-1,s*.8]}),(t,h)=>each(h,X),()=>INC,.6,.28);
+D("pullover","Dumbbell Pullover","พูลโอเวอร์","chest back","triceps","ถือดัมเบลหัวเดียวด้วยสองมือ|ศอกงอเล็กน้อยตลอด|ลงหลังศีรษะเท่าที่ไหล่ไม่เจ็บ","db bench",t=>({...lieB,hand:s=>mix([-.43,1.06,s*.05],[-.90,.70,s*.05],t),elbow:s=>[-.3,1,s*.9]}),(t,h)=>db(add(midH(h),mul(h[0].dir,.03)),h[0].dir),()=>FLAT(),.85,.3);
+const pu=(t,yy=.045)=>({...prone(L(18.5,7.5,t)),hand:s=>[.34,yy,s*.25],elbow:s=>[-.9,.4,s*.75],handDir:()=>[1,.02,0]});
+D("pushup","Push-up","วิดพื้น","chest","triceps shoulder abs","ลำตัวตรงเป็นเส้นเดียว|ข้อศอกไม่กางเกิน 60 องศา|ลงจนอกเกือบแตะพื้น","",t=>pu(t),null,null,.8,.34);
+D("incpushup","Incline Push-up","วิดพื้นมือวางบนม้านั่ง","chest","triceps shoulder","ง่ายกว่าวิดพื้นปกติ|ลำตัวตรงเป็นเส้นเดียว|ลงจนอกใกล้ขอบม้านั่ง","bench",t=>({...prone(L(41,30,t),-.78,.15),hand:s=>[.25,.49,s*.24],elbow:s=>[-.9,-.2,s*.8],handDir:()=>[1,.02,0]}),null,()=>CROSS(.29),.85,.24);
+// ── หลัง ──
+D("dbrow","Bent-over Dumbbell Row","ก้มตัวดึงดัมเบล","back","biceps shoulder","หลังตรง ก้มจากสะโพก|ดึงศอกไปหาสะโพก|ไม่เหวี่ยงตัว","db",t=>({...bend,hand:s=>mix([.235,.55,s*.21],[.06,.80,s*.22],t),elbow:s=>[-.8,.9,s*.25],handDir:()=>DN}),(t,h)=>each(h,X),null,.85);
+D("row","Barbell Row","ก้มตัวดึงบาร์เบล","back","biceps shoulder","หลังตรง ก้มจากสะโพก|ดึงบาร์เข้าหาท้อง|ไม่เหวี่ยงตัว","barbell",t=>({...E.dbrow.pose(t),hand:s=>mix([.235,.55,s*.26],[.13,.79,s*.26],t)}),(t,h)=>bar(midH(h)),null,.85);
+const oa=(near)=>t=>({...oneArm,hand:s=>s>0?near(t):[.17,.505,-.16],elbow:s=>s>0?[-1,.9,.15]:[-1,0,-.4],handDir:s=>s>0?null:[1,-.05,0]});
+D("row1","One-Arm Dumbbell Row","ดึงดัมเบลข้างเดียวพาดม้านั่ง","back","biceps shoulder","มือและเข่าข้างเดียวกันวางบนม้านั่ง|ดึงศอกไปหาสะโพก|ไม่บิดลำตัว","db bench",oa(t=>mix([.17,.50,.22],[-.03,.86,.22],t)),(t,h)=>db(h[1].c,X),()=>FLAT(-.10,-.14),.85,.24);
+D("csrow","Chest-Supported Dumbbell Row","ดึงดัมเบลพาดอกบนม้านั่งเอียง","back","biceps shoulder","อกแนบเบาะตลอด|บีบสะบักตอนดึงสุด|เหมาะเวลาปวดหลังล่าง","db bench",t=>({pelvis:[-.22,.62],lean:45,head:-15,foot:s=>[-.72,.13,s*.12],knee:()=>[.2,-1,0],toe:()=>[.4,-1,0],hand:s=>mix([.12,.42,s*.26],[-.06,.70,s*.28],t),elbow:s=>[-.6,.8,s*.5],handDir:()=>DN}),(t,h)=>each(h,X),()=>[[.075,.72,0,45*R,.40,.018,.125,3],[-.10,.25,0,0,.018,.25,.08,4],[.24,.40,0,0,.018,.40,.08,4]],.85,.22);
+D("renegade","Renegade Row","ดึงดัมเบลในท่าแพลงก์","back abs","biceps shoulder","เกร็งท้อง สะโพกไม่บิด|เท้ากว้างช่วยทรงตัว|ดึงสลับข้าง","db",t=>({...prone(20.5),foot:s=>[-.90,.16,s*.18],hand:s=>s>0?mix([.32,.12,.22],[.12,.47,.23],t):[.32,.12,-.22],elbow:s=>[-1,.8,s*.2],handDir:()=>DN}),(t,h)=>each(h,X),null,.8,.3);
+D("pullup","Pull-up","ดึงข้อ","back","biceps","เริ่มจากแขนเหยียดสุด|ดึงอกเข้าหาบาร์|ลงช้า ไม่แกว่งตัว","bar",t=>({pelvis:[-.05,L(1.25,1.58,t)],lean:L(0,-6,t),foot:s=>[-.17,L(1.25,1.58,t)-.79,s*.09],knee:kF,toe:()=>[.35,-1,0],hand:s=>[0,2.20,s*.33],elbow:s=>[.2,-1,s*.8],handDir:()=>Y}),(t,h)=>[[midH(h),.62,Z,.016,1]],null,.6,.1);
+D("superman","Superman","ซูเปอร์แมน","lowback glutes","back shoulder","ยกแขน อก และขาพร้อมกัน|ค้าง 2 วินาที|คอเป็นแนวเดียวกับหลัง","",t=>({pelvis:[0,.115],lean:90,flex:L(0,-22,t),head:L(-6,-10,t),foot:s=>[L(-.86,-.83,t),L(.10,.29,t),s*.12],knee:()=>[0,-1,0],toe:()=>[-1,-.1,0],hand:s=>[L(.96,.90,t),L(.06,.42,t),s*.20],elbow:s=>[0,.3,s]}),null,null,.95,.26);
+D("revfly","Dumbbell Reverse Fly","กางแขนไหล่หลัง","shoulder back","","ก้มจากสะโพก หลังตรง|กางออกข้างจนแขนขนานพื้น|ใช้น้ำหนักเบา","db",t=>({...bend,pelvis:[-.20,.86],lean:70,hand:s=>mix([.23,.51,s*.17],[.18,1.02,s*.68],t),elbow:s=>mix([-.6,.1,s],[-.2,.4,0],t)}),(t,h)=>each(h,X),null,.5,.22);
+// ── ไหล่ ──
+D("ohp","Dumbbell Shoulder Press","ยืนดันไหล่","shoulder","triceps","เกร็งท้อง ไม่แอ่นหลัง|ข้อมือตรงเหนือข้อศอก|ดันขึ้นจนแขนเกือบตึง","db",t=>({...stand,...press(.925,t)}),(t,h)=>each(h,Z),null,.55);
+D("seatedohp","Seated Dumbbell Shoulder Press","นั่งดันไหล่","shoulder","triceps","นั่งหลังตรง เท้าเต็มพื้น|ข้อมือตรงเหนือข้อศอก|ลงจนดัมเบลระดับหู","db bench",t=>({...seat,...press(.565,t)}),(t,h)=>each(h,Z),()=>FLAT(-.22),.6);
+D("lateral","Dumbbell Lateral Raise","ยกดัมเบลออกข้าง","shoulder","","ยกถึงระดับไหล่พอ|ศอกงอเล็กน้อย|ไม่เหวี่ยงตัวช่วย","db",t=>({...stand,hand:s=>mix([.05,.84,s*.25],[.07,1.33,s*.69],t),elbow:s=>[-1,-.1,0]}),(t,h)=>each(h,X),null,.35);
+D("frontraise","Dumbbell Front Raise","ยกดัมเบลด้านหน้า","shoulder","chest","ยกถึงระดับไหล่พอ|ลำตัวนิ่ง|ลงช้า","db",t=>({...stand,hand:s=>mix([.13,.86,s*.18],[.52,1.36,s*.18],t),elbow:s=>[-.2,-.5,s]}),(t,h)=>each(h,Z),null,.8);
+D("pikepushup","Pike Push-up","วิดพื้นก้นโด่ง","shoulder","triceps","ยกสะโพกสูงเป็นรูปตัววีคว่ำ|ก้มศีรษะลงระหว่างมือ|เริ่มจากจำนวนน้อย","",t=>({pelvis:[L(-.10,-.04,t),L(.90,.83,t)],lean:L(143,149,t),head:L(10,-5,t),foot:s=>[-.46,.14,s*.10],knee:()=>X,toe:()=>[.5,-1,0],hand:s=>[.27,.045,s*.25],elbow:s=>[-.8,.2,s*.8],handDir:()=>[1,.02,0]}),null,null,.9);
+// ── แขน ──
+D("curl","Dumbbell Biceps Curl","เคิร์ลหน้าแขน","biceps","","ศอกชิดลำตัว อยู่กับที่|ไม่เหวี่ยงหลัง|ลงช้าจนแขนเหยียด","db",t=>({...stand,hand:s=>mix([.07,.845,s*.24],[.24,1.23,s*.23],t),elbow:s=>[-.5,-1,s*.1]}),(t,h)=>each(h,Z),null,.8);
+D("hammer","Dumbbell Hammer Curl","แฮมเมอร์เคิร์ล","biceps","","ฝ่ามือหันเข้าหากัน|ศอกชิดลำตัว|ลงช้า","db",t=>E.curl.pose(t),(t,h)=>each(h,x=>x.n),null,.8);
+D("inclinecurl","Incline Dumbbell Curl","เคิร์ลบนม้านั่งเอียง","biceps","","พิงพนัก ปล่อยแขนทิ้งดิ่ง|ศอกอยู่หลังลำตัว|ใช้น้ำหนักเบากว่ายืน","db bench",t=>({...inc,hand:s=>mix([-.23,.37,s*.27],[-.05,.76,s*.26],t),elbow:s=>[-.6,-1,s*.1]}),(t,h)=>each(h,Z),()=>INC,.8,.24);
+D("conccurl","Concentration Curl","เคิร์ลข้างเดียวพาดต้นขา","biceps","","หลังแขนแนบต้นขาด้านใน|ขยับเฉพาะท่อนแขน|บีบค้างด้านบน","db bench",t=>({...seat,lean:40,head:-10,foot:s=>[.36,.085,s*.27],knee:s=>[1,.8,s*.6],hand:s=>s>0?mix([.30,.39,.13],[.43,.80,.12],t):[.32,.62,-.24],elbow:s=>s>0?[-.4,-1,0]:[-.5,.5,-1]}),(t,h)=>db(h[1].c,h[1].n),()=>FLAT(-.25),.75,.2);
+D("skull","Dumbbell Skull Crusher","นอนเหยียดหลังแขน","triceps","","ต้นแขนตั้งตรงอยู่กับที่|งอศอกลงข้างศีรษะ|ใช้น้ำหนักเบาก่อน","db bench",t=>({...lieB,hand:s=>mix([-.45,1.07,s*.17],[-.66,.74,s*.17],t),elbow:s=>[.6,1,0]}),(t,h)=>each(h,Z),()=>FLAT(),.85,.28);
+D("kickback","Dumbbell Triceps Kickback","คิกแบ็กหลังแขน","triceps","","ต้นแขนขนานลำตัว อยู่กับที่|เหยียดศอกไปข้างหลังจนสุด|ค้าง 1 วินาที","db bench",oa(t=>mix([-.12,.70,.21],[-.38,.93,.21],t)),(t,h)=>db(h[1].c,h[1].n),()=>FLAT(-.10,-.14),.85,.24);
+D("ohext","Overhead Triceps Extension","เหยียดหลังแขนเหนือศีรษะ","triceps","","ศอกชี้ขึ้น ชิดศีรษะ|ลงหลังศีรษะช้า ๆ|ไม่แอ่นหลัง","db",t=>({...stand,hand:s=>mix([-.02,1.87,s*.045],[-.27,1.50,s*.045],t),elbow:s=>[.7,1,s*.7]}),(t,h)=>db(add(midH(h),mul(h[0].dir,.03)),h[0].dir),null,.8);
+D("benchdip","Bench Dip","ดิปส์กับม้านั่ง","triceps","chest shoulder","มือวางขอบม้านั่ง|ก้นลงใกล้ม้านั่ง|ลงแค่ต้นแขนขนานพื้น","bench",t=>({pelvis:[-.02,L(.53,.33,t)],lean:L(0,4,t),foot:s=>[.72,.085,s*.12],knee:()=>[.3,1,0],toe:()=>[.6,.8,0],hand:s=>[-.17,.49,s*.24],elbow:s=>[-1,.3,s*.1],handDir:()=>[1,-.1,0]}),null,()=>CROSS(-.25),.8,.24);
+// ── แกนกลาง ──
+D("plank","Plank","แพลงก์","abs","shoulder glutes","ศอกอยู่ใต้ไหล่|เกร็งท้องและก้น|สะโพกไม่ตกไม่โด่ง","",t=>({...prone(L(7.4,8.2,t)),hand:s=>[.62,.055,s*.14],elbow:s=>[-.6,-1,0],handDir:()=>X}),null,null,.9,.24);
+D("sideplank","Side Plank","แพลงก์ด้านข้าง","abs","shoulder glutes","ศอกอยู่ใต้ไหล่|ยกสะโพกให้ตัวเป็นเส้นตรง|ทำสองข้างเท่ากัน","",t=>{const q=L(17.5,15.5,t)*R,c=Math.cos(q),n=Math.sin(q);return{pelvis:[-.9+.86*c,.12+.86*n],lean:0,frame:{up:[c,n,0],lat:[-n,c,0]},foot:s=>[-.9,.12+s*.045,0],knee:()=>Z,toe:()=>[.05,-.15,1],hand:s=>s<0?[.40,.05,.25]:[.26,1.22,0],elbow:s=>s<0?DN:[1,0,.3]};},null,null,1.15,.2);
+D("crunch","Crunch","ครันช์","abs","","ยกแค่สะบักพ้นพื้น|ไม่ดึงคอ|หายใจออกตอนยก","",t=>({...floorB,flex:L(0,38,t),head:L(8,12,t),hand:(s,T)=>T(-.02,.68,s*.10),elbow:s=>[.3,.5,s]}),null,null,.9,.24);
+D("legraise","Lying Leg Raise","นอนยกขา","abs","quads","หลังล่างแนบพื้นตลอด|ลงช้า ไม่ปล่อยขาตก|งอเข่าได้ถ้าหนักไป","",t=>{const a=L(4,84,t)*R;return{...floorB,foot:s=>[.02+Math.cos(a)*.84,.12+Math.sin(a)*.84,s*.07],knee:()=>[-Math.sin(a),Math.cos(a),0],toe:()=>[Math.cos(a)*.6-Math.sin(a)*.7,Math.sin(a)*.6+Math.cos(a)*.7,0],hand:s=>[.08,.045,s*.28],elbow:s=>[0,.2,s]};},null,null,.95,.2);
+D("russiantwist","Russian Twist","รัสเซียนทวิสต์","abs","","เอนหลังเล็กน้อย หลังตรง|หมุนจากลำตัว ไม่ใช่แค่แขน|วางเท้าได้ถ้าหนักไป","db",t=>({pelvis:[0,.13],lean:-36,twist:L(-46,46,t),head:20,foot:s=>[.56,.20,s*.09],knee:()=>[0,1,0],toe:()=>[1,.35,0],hand:(s,T)=>T(.36,.27,s*.045),elbow:(s,T)=>[-.3,-1,s*.6]}),(t,h)=>db(midH(h),Z),null,.55,.24);
+D("woodchop","Dumbbell Woodchop","เหวี่ยงเฉียงแบบผ่าฟืน","abs","shoulder glutes","หมุนจากสะโพกและลำตัว|แขนเหยียดเกือบตรง|คุมจังหวะ ไม่ปล่อยเหวี่ยง","db",t=>({pelvis:[L(-.03,-.15,t),L(.88,.74,t)],lean:L(2,32,t),twist:L(-38,38,t),head:L(0,-12,t),foot:s=>[0,.085,s*.22],knee:s=>[1,0,s*.3],hand:s=>mix([.26,1.56,-.38+s*.045],[.30,.64,.36+s*.045],t),elbow:s=>[-.3,-.6,s*.6]}),(t,h)=>db(midH(h),h[0].dir),null,.5);
+// ── คาร์ดิโอ/อื่น ๆ ──
+const st=(x)=>.105+.10*x;
+D("walk","Incline Walk","เดินชันบนลู่","glutes calves","hams quads","ตัวตรง ไม่เกาะราว|ก้าวยาวพอดี|พูดเป็นประโยคได้ = Zone 2","machine",t=>{const a=L(.27,-.27,t);return{pelvis:[0,.965],lean:6,foot:s=>{const x=a*s;return[x,st(x)+.03+(x<0?.05:0),s*.09];},knee:()=>X,toe:s=>[1,a*s<0?-.45:.12,0],hand:s=>[.10-a*s*.75,1.06,s*.24],elbow:s=>[-1,-.6,s*.2]};},()=>[[[.74,.62,.27],.46,nrm([-.16,1,0]),.016,1],[[.74,.62,-.27],.46,nrm([-.16,1,0]),.016,1],[[.67,1.06,0],.27,Z,.02,2]],()=>[[0,.045,0,.10,.80,.03,.27,4]],.95);
+D("farmer","Farmer's Carry","เดินถือดัมเบล","back","abs calves","ตัวตรง ไหล่กดลง|ก้าวสั้น สม่ำเสมอ|ไม่เอียงตัว","db",t=>{const a=L(.17,-.17,t);return{pelvis:[0,.905],lean:3,foot:s=>[a*s,.085+(a*s<0?.05:0),s*.09],knee:()=>X,toe:s=>[1,a*s<0?-.4:.05,0],hand:s=>[.03,.81,s*.27],elbow:eB};},(t,h)=>each(h,X),null,.7);
+
+/* ── ตัวเรนเดอร์ ── */
+const VS="attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+const FS=`precision highp float;
+uniform vec2 R;uniform vec4 A[${NS}];uniform vec4 B[${NS}];uniform vec4 M[4];uniform vec4 Ca[${NC}];uniform vec4 Cb[${NC}];uniform vec4 Ba[${NB}];uniform vec4 Bb[${NB}];uniform vec2 nn;
+uniform vec3 ro,ta;uniform float zoom,dark,ds;uniform vec3 acc,bgc,skn;
+float seg(vec3 p,vec4 a,vec4 b){vec3 pa=p-a.xyz,ba=b.xyz-a.xyz;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(fract(a.w),b.w,h);}
+float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float body(vec3 p){float d=9.;for(int i=0;i<${NS};i++)d=sm(d,seg(p,A[i],B[i]),.05);return d;}
+vec2 eq(vec3 p){float d=9.,m=0.;
+ for(int i=0;i<${NC};i++){if(float(i)>=nn.x)break;vec4 a=Ca[i],b=Cb[i];float mt=floor(b.w),r=fract(b.w)*.5;vec3 q=p-a.xyz;float e;
+  if(mt>8.){e=length(q)-r;mt=2.;}else{float y=dot(q,b.xyz);float k=mt>1.5?.008:.0;vec2 w=vec2(length(q-b.xyz*y)-r+k,abs(y)-a.w+k);e=min(max(w.x,w.y),0.)+length(max(w,0.))-k;}
+  if(e<d){d=e;m=mt;}}
+ for(int i=0;i<${NB};i++){if(float(i)>=nn.y)break;vec4 a=Ba[i],b=Bb[i];float mt=floor(b.w),k=.012,c=cos(a.w),s=sin(a.w);vec3 q=p-a.xyz;q.xy=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);vec3 w=abs(q)-b.xyz+k*.5;
+  float e=length(max(w,0.))+min(max(w.x,max(w.y,w.z)),0.)-k;if(e<d){d=e;m=mt;}}
+ return vec2(d,m);}
+float map(vec3 p){return min(body(p),eq(p).x);}
+float ao(vec3 p,vec3 n){float s=0.;for(int i=1;i<5;i++){float h=.035*float(i);s+=(h-map(p+n*h))/pow(1.7,float(i));}return clamp(1.-3.2*s,0.,1.);}
+float shd(vec3 p,vec3 l){float r=1.,t=.03;for(int i=0;i<20;i++){float h=map(p+l*t);r=min(r,9.*h/t);t+=clamp(h,.02,.14);if(r<.01)break;}return clamp(r,0.,1.);}
+vec3 shade(vec2 uv,out float al){
+ vec3 f=normalize(ta-ro),r=normalize(cross(f,vec3(0.,1.,0.))),u=cross(r,f),rd=normalize(f*zoom+uv.x*r+uv.y*u);
+ float t0=length(ta-ro),t=t0-1.75,d=1.;bool hit=false;
+ for(int i=0;i<80;i++){d=map(ro+rd*t);if(d<.0012){hit=true;break;}t+=d*.92;if(t>t0+1.9)break;}
+ vec3 Lt=normalize(vec3(0.,1.15,0.)+normalize(ro-ta)*.75-r*.75);al=0.;float tf=-ro.y/rd.y;
+ if(hit&&(tf<0.||t<tf+.01)){vec3 p=ro+rd*t;vec2 e=vec2(.0016,-.0016);
+  vec3 n=normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
+  vec3 base;float gl=.18;vec2 q=eq(p);
+  if(q.x<body(p)){base=q.y<1.5?vec3(.75,.77,.82):q.y<2.5?vec3(.16,.17,.22):q.y<3.5?vec3(.24,.26,.36):vec3(.42,.44,.52);gl=.5;}
+  else{vec3 cs=vec3(0.);float ws=0.;
+   for(int i=0;i<${NS};i++){float w=exp(-70.*seg(p,A[i],B[i])),g=floor(A[i].w);vec3 c=skn;
+    if(g==12.){c=vec3(.13,.12,.17);w*=1.4;}else if(g==13.)c=vec3(.22,.23,.31);
+    else if(g>0.){vec4 k=g<4.?M[0]:g<8.?M[1]:M[2];float j=mod(g,4.),m=j<.5?k.x:j<1.5?k.y:j<2.5?k.z:k.w;if(m>.5){c=m>1.5?acc:mix(skn,acc,.42);w*=3.;}}
+    cs+=w*c;ws+=w;}base=cs/ws;}
+  float a=ao(p,n),df=max(dot(n,Lt),0.)*(.35+.65*shd(p+n*.004,Lt)),am=.5+.5*n.y,rim=pow(1.-max(dot(n,-rd),0.),3.);vec3 h=normalize(Lt-rd);
+  al=1.;vec3 c=base*(df*.86+(.25+.26*am)*a)+gl*pow(max(dot(n,h),0.),28.)*df+rim*.12*a*dark;return pow(clamp(c,0.,1.),vec3(.92));}
+ if(tf>0.){vec3 p=ro+rd*tf;float g=1.-smoothstep(.5,1.05,length((p.xz-ta.xz)*vec2(.8,1.)));float s=1.-.75*shd(p+vec3(0.,.004,0.),Lt)-.25*ao(p,vec3(0.,1.,0.));al=clamp(s*ds*g,0.,1.);}
+ return vec3(0.);}
+void main(){vec3 c=vec3(0.);for(int i=0;i<2;i++){vec2 o=vec2(i==0?-.25:.25,i==0?.25:-.25);float a;vec3 k=shade((2.*(gl_FragCoord.xy+o)-R)/R.y,a);c+=mix(bgc,k,a);}gl_FragColor=vec4(c*.5,1.);}`;
+let gc=null,gl=null,U={},dead=false;
+function init(){
+ if(gl&&!gl.isContextLost())return true;if(dead)return false;
+ try{
+  gc=document.createElement("canvas");gl=gc.getContext("webgl",{antialias:false,preserveDrawingBuffer:true,powerPreference:"low-power"});
+  if(!gl){dead=true;return false;}
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const l=gl.getAttribLocation(pr,"p");gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+  U={};["R","A","B","M","Ca","Cb","Ba","Bb","nn","ro","ta","zoom","dark","ds","acc","bgc","skn"].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+  return true;
+ }catch(e){dead=true;gl=null;try{console.warn("F3",e.message);}catch(_){}return false;}
+}
+const DIST=5.2,basis=(yaw,pit)=>{const c=[Math.cos(pit)*Math.cos(yaw),Math.sin(pit),Math.cos(pit)*Math.sin(yaw)],f=mul(c,-1),r=nrm(crs(f,Y));return{c,r,u:crs(r,f)};};
+const fits={};
+/* จัดกล้องให้เห็นทั้งตัวและอุปกรณ์ครบทั้งสองจังหวะ */
+function fit(k,asp){
+ const id=k+asp.toFixed(2);if(fits[id])return fits[id];
+ const e=E[k],b=basis(e.yaw,e.pitch);let x0=9,x1=-9,y0=9,y1=-9;const P=(p,r)=>{const x=dot(p,b.r),y=dot(p,b.u);x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);y0=Math.min(y0,y-r);y1=Math.max(y1,y+r);};
+ let cx=0,n=0,c=[0,0,0];
+ for(const t of[0,.5,1]){const{segs,h}=build(e.pose(t));segs.forEach(s=>{P(s.slice(0,3),s[3]);P(s.slice(4,7),s[7]);c=add(c,s.slice(0,3));n++;});
+  (e.gear?e.gear(t,h):[]).forEach(g=>{const q=Math.min(g[1],.62),rr=Math.abs(g[3])*.9;P(add(g[0],mul(g[2],q)),rr);P(add(g[0],mul(g[2],-q)),rr);});
+  if(e.box)e.box(t).forEach(b=>{const co=Math.cos(b[3]),si=Math.sin(b[3]);for(const i of[-1,1])for(const j of[-1,1])for(const l of[-1,1]){const x=i*b[4],y=j*b[5];P([b[0]+co*x-si*y,b[1]+si*x+co*y,b[2]+l*b[6]],0);}});}
+ c=mul(c,1/n);const mx=(x0+x1)/2,my=(y0+y1)/2,ta=add(c,add(mul(b.r,mx-dot(c,b.r)),mul(b.u,my-dot(c,b.u))));
+ const z=DIST/Math.max((y1-y0)/2,(x1-x0)/2/asp)*.87;return fits[id]={ta,z};
+}
+function render(w,h,scene,o){
+ if(!init())return null;if(gc.width!==w||gc.height!==h){gc.width=w;gc.height=h;}
+ const{segs,gear,box,mus,ta,z,yaw,pit}=scene,A=new Float32Array(NS*4),B=new Float32Array(NS*4),M=new Float32Array(16),Ca=new Float32Array(NC*4),Cb=new Float32Array(NC*4),Ba=new Float32Array(NB*4),Bb=new Float32Array(NB*4);
+ for(let i=0;i<NS;i++){const s=segs[Math.min(i,segs.length-1)];A.set([s[0],s[1],s[2],s[8]+s[3]],i*4);B.set(s.slice(4,8),i*4);}
+ mus.forEach(([n,v])=>{M[G[n]]=v;});
+ gear.forEach((g,i)=>{const sp=g[3]<0;Ca.set([...g[0],g[1]],i*4);Cb.set([...g[2],(sp?9:g[4])+Math.abs(g[3])*2],i*4);});
+ box.forEach((b,i)=>{Ba.set(b.slice(0,4),i*4);Bb.set([b[4],b[5],b[6],b[7]],i*4);});
+ const c=basis(yaw,pit).c,ro=add(ta,mul(c,DIST));
+ gl.viewport(0,0,w,h);gl.uniform2f(U.R,w,h);gl.uniform4fv(U.A,A);gl.uniform4fv(U.B,B);gl.uniform4fv(U.M,M);gl.uniform4fv(U.Ca,Ca);gl.uniform4fv(U.Cb,Cb);gl.uniform4fv(U.Ba,Ba);gl.uniform4fv(U.Bb,Bb);gl.uniform2f(U.nn,gear.length,box.length);
+ gl.uniform3fv(U.ro,ro);gl.uniform3fv(U.ta,ta);gl.uniform1f(U.zoom,z);const dk=(o.bg[0]+o.bg[1]+o.bg[2])/3<.5?1:0;gl.uniform1f(U.dark,dk);gl.uniform1f(U.ds,dk?.62:.34);
+ gl.uniform3fv(U.acc,[.98,.36,.30]);gl.uniform3fv(U.bgc,o.bg);gl.uniform3fv(U.skn,o.skin||[.60,.60,.68]);gl.drawArrays(gl.TRIANGLES,0,3);return gc;
+}
+/* วาดท่า key จังหวะ t ลงแคนวาสปลายทาง */
+function draw(cv,k,t,o={}){
+ const e=E[k];if(!e)return false;const w=cv.width,h=cv.height,{segs,h:hh}=build(e.pose(t)),f=fit(k,w/h);
+ const g=render(w,h,{segs,gear:e.gear?e.gear(t,hh):[],box:e.box?e.box(t):[],mus:[...e.sec.map(m=>[m,1]),...e.pri.map(m=>[m,2])],ta:f.ta,z:f.z,yaw:o.yaw??e.yaw,pit:o.pitch??e.pitch},{bg:o.bg||[.106,.106,.153]});
+ if(!g)return false;cv.getContext("2d").drawImage(g,0,0);return true;
+}
+return{E,build,render,draw,basis,ok:init,has:k=>!!E[k]};
+})();
+/* ── เลือกท่า 3 มิติจากชื่อท่า ── */
+const F3_NAMES={};Object.keys(F3.E).forEach(k=>{F3_NAMES[F3.E[k].name.toLowerCase()]=k;F3_NAMES[F3.E[k].th]=k;});
+function f3Key(name){
+  const n=(name||"").toLowerCase().trim();if(F3_NAMES[n])return F3_NAMES[n];
+  const isDb=/dumbbell|ดัมเบล|\bdb\b/.test(n),isBar=/barbell|บาร์เบล/.test(n);
+  if(/farmer|ฟาร์มเมอร์/.test(n))return"farmer";
+  if(/leg raise|ยกขา/.test(n))return"legraise";
+  if(/floor press|ดัน.*บนพื้น/.test(n))return"floor";
+  if(/pike|ก้นโด่ง/.test(n))return"pikepushup";
+  if(/(incline|เอียง|ม้านั่ง).*(push.?up|วิดพื้น)|(push.?up|วิดพื้น).*(incline|เอียง|ม้านั่ง)/.test(n))return"incpushup";
+  if(/superman|ซูเปอร์แมน/.test(n))return"superman";
+  if(/swing|สวิง|เหวี่ยงเคท/.test(n))return"swing";
+  if(/\bdips?\b|ดิปส์/.test(n))return"benchdip";
+  if(/(tricep|ไตรเซป|หลังแขน).*(overhead|เหนือ)|(overhead|เหนือ).*(tricep|ไตรเซป|extension|หลังแขน)/.test(n))return"ohext";
+  if(/hammer|แฮมเมอร์/.test(n))return"hammer";
+  if(/cable|machine|เคเบิล|smith|leg extension|leg curl|เลกเคิร์ล/.test(n)&&!/leg press|pulldown|pull.down/.test(n))return null; // ไม่มีภาพที่ตรงท่า → ไม่แสดง ดีกว่าแสดงผิด
+  const k=getDiagramKey(name);if(!k)return null;
+  const bw=/bodyweight|body weight|มือเปล่า|air squat/.test(n);
+  if(k==="squat")return bw?"bwsquat":isDb?"goblet":"squat";
+  if(k==="lunge"&&bw)return"bwlunge";
+  if(k==="calfraise"&&bw)return"bwcalf";
+  if(k==="rdl"&&isBar)return"bbrdl";
+  return F3.has(k)?k:null;
+}
+const F3_MUS={quads:"ต้นขาหน้า",glutes:"ก้น",hams:"ต้นขาหลัง",calves:"น่อง",chest:"อก",back:"หลัง",shoulder:"ไหล่",biceps:"หน้าแขน",triceps:"หลังแขน",abs:"หน้าท้อง",lowback:"หลังล่าง"};
+/* สีพื้นจริงของกล่อง → ส่งให้ตัวเรนเดอร์ ภาพจะกลืนกับการ์ดทั้งโหมดมืดและสว่าง */
+function f3Bg(el){
+  let e=el,acc=null;
+  while(e){const m=(getComputedStyle(e).backgroundColor||"").match(/[\d.]+/g);
+    if(m){const a=m[3]==null?1:+m[3];if(a>0){const c=[m[0]/255,m[1]/255,m[2]/255];
+      if(!acc)acc={c,a};else acc={c:acc.c.map((v,i)=>v*acc.a+c[i]*(1-acc.a)),a:acc.a+a*(1-acc.a)};if(acc.a>.98)return acc.c;}}
+    e=e.parentElement;}
+  return acc?acc.c:[.08,.08,.12];
+}
+/* ── ภาพนิ่ง: วาดทีละภาพหลังหน้าจอขึ้นแล้ว + จำไว้ใช้ซ้ำ ── */
+const _f3Img={};let _f3Q=[],_f3Run=false;
+function f3Thumb(key,t,px){return`<span class="f3t" data-f3t="${key}" data-t="${t}" data-px="${px||320}" style="display:block;width:100%;aspect-ratio:1;border-radius:12px;background:var(--bg3);overflow:hidden"></span>`;}
+function f3Pair(key){return`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;text-align:center;font-size:11px;color:var(--text3)"><div>${f3Thumb(key,0)}<span style="display:block;margin-top:4px">เริ่ม</span></div><div>${f3Thumb(key,1)}<span style="display:block;margin-top:4px">สุดจังหวะ</span></div></div>`;}
+function f3Mount(){
+  if(typeof document==="undefined"||!document.querySelectorAll)return;
+  _f3Q=[...document.querySelectorAll("[data-f3t]:empty")];
+  if(_f3Run||!_f3Q.length)return;_f3Run=true;
+  const step=()=>{
+    const el=_f3Q.shift();if(!el){_f3Run=false;return;}
+    if(el.isConnected&&!el.firstChild){
+      const k=el.dataset.f3t,t=+el.dataset.t,px=+el.dataset.px,bg=f3Bg(el),id=k+t+px+bg.map(v=>Math.round(v*255)).join();
+      if(!_f3Img[id]){const c=document.createElement("canvas");c.width=c.height=px;let ok=false;try{ok=F3.draw(c,k,t,{bg});}catch(_){}
+        if(ok)_f3Img[id]=c.toDataURL("image/jpeg",.88);else{_f3Run=false;f3Fallback();return;}}
+      el.innerHTML=`<img src="${_f3Img[id]}" alt="" style="width:100%;height:100%;display:block">`;
+    }
+    setTimeout(step,0);
+  };
+  setTimeout(step,30);
+}
+/* เครื่องที่ไม่รองรับ WebGL → ใช้ภาพวาดเดิม */
+function f3Fallback(){document.querySelectorAll("[data-f3t]:empty").forEach(el=>{const k=el.dataset.f3t,q=P[k]?k:null;el.style.display="grid";el.style.placeItems="center";el.innerHTML=q?exFigureAt(q,+el.dataset.t):"<span style='font-size:30px'>💪</span>";});}
+/* ── ภาพเคลื่อนไหว: ลากหมุนได้ · จำเฟรมที่วาดแล้ว จึงไม่กินแบตตอนเล่นวน ── */
+const F3L={id:"",frames:[],key:null,yaw:null,pitch:null};
+function f3Frame(cv,key,t,bg){
+  if(F3L.key!==key){F3L.key=key;F3L.yaw=F3L.pitch=null;}
+  const e=F3.E[key],yaw=F3L.yaw??e.yaw,pitch=F3L.pitch??e.pitch,N=20,i=Math.round(t*N),id=[key,yaw.toFixed(2),pitch.toFixed(2),cv.width,cv.height,bg.join()].join("|");
+  if(F3L.id!==id){F3L.id=id;F3L.frames=[];}
+  let f=F3L.frames[i];
+  if(!f){f=document.createElement("canvas");f.width=cv.width;f.height=cv.height;if(!F3.draw(f,key,i/N,{yaw,pitch,bg}))return false;F3L.frames[i]=f;}
+  cv.getContext("2d").drawImage(f,0,0);return true;
+}
+function f3Drag(cv,key,onMove){
+  let d=null;cv.style.touchAction="pan-y";cv.style.cursor="grab";
+  cv.onpointerdown=e=>{const E0=F3.E[key];d=[e.clientX,e.clientY,F3L.yaw??E0.yaw,F3L.pitch??E0.pitch];try{cv.setPointerCapture(e.pointerId);}catch(_){}};
+  cv.onpointermove=e=>{if(!d)return;F3L.yaw=d[2]+(e.clientX-d[0])*.011;F3L.pitch=Math.max(.03,Math.min(1.1,d[3]+(e.clientY-d[1])*.006));onMove&&onMove();};
+  cv.onpointerup=cv.onpointercancel=()=>{d=null;};
+}
+const f3Reduce=()=>typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* แผงสาธิตในหน้าบันทึกท่า */
+function f3Panel(key){
+  const e=F3.E[key],b=(id,l)=>`<button type="button" class="btn btn-ghost" id="${id}" style="flex:1;font-size:12px;padding:8px 4px">${l}</button>`;
+  return`<div id="f3p" style="background:var(--bg3);border-radius:16px;overflow:hidden;margin-bottom:12px">
+    <canvas id="f3cv" width="600" height="460" role="img" aria-label="หุ่น 3 มิติสาธิตท่า ${esc(e.th)}" style="display:block;width:100%"></canvas>
+    <div style="padding:0 12px 12px">
+      <div style="display:flex;gap:6px">${b("f3b0","ท่าเริ่ม")}${b("f3bp","หยุด")}${b("f3b1","สุดจังหวะ")}</div>
+      <div style="font-size:11px;color:var(--text3);text-align:center;margin-top:7px">ลากที่ภาพเพื่อหมุนดูรอบตัว</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text2);margin-top:8px"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#FA5C4D;margin-right:5px"></i>หลัก: ${e.pri.map(m=>F3_MUS[m]).join(" ")}</span>${e.sec.length?`<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#C07C80;margin-right:5px"></i>รอง: ${e.sec.map(m=>F3_MUS[m]).join(" ")}</span>`:""}</div>
+      <ol style="margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.65;color:var(--text)">${e.cue.map(c=>`<li>${esc(c)}</li>`).join("")}</ol>
+    </div></div>`;
+}
+function f3PanelBind(key){
+  const cv=document.getElementById("f3cv");if(!cv)return;const bg=f3Bg(cv);let play=!f3Reduce(),t=play?0:1,dirty=true,last=0;
+  const bp=document.getElementById("f3bp"),set=p=>{play=p;bp.textContent=p?"หยุด":"เล่นวน";dirty=true;};set(play);
+  document.getElementById("f3b0").onclick=()=>{set(false);t=0;};document.getElementById("f3b1").onclick=()=>{set(false);t=1;};bp.onclick=()=>set(!play);
+  f3Drag(cv,key,()=>{dirty=true;});
+  const loop=ts=>{
+    if(!cv.isConnected)return;requestAnimationFrame(loop);if(ts-last<33)return;last=ts;
+    if(play){t=(1-Math.cos(2*Math.PI*((ts%3200)/3200)))/2;dirty=true;}
+    if(!dirty)return;dirty=false;let ok=false;try{ok=f3Frame(cv,key,t,bg);}catch(_){}
+    if(!ok){const p=document.getElementById("f3p");if(p&&cv.isConnected){const d=document.createElement("div");d.style.textAlign="center";d.innerHTML=P[key]?exFigureAt(key,t):"";cv.replaceWith(d);}}
+  };requestAnimationFrame(loop);
+}
+
+/* ══════════════════════════════════════
+   สลับท่าเมื่ออุปกรณ์ไม่พร้อม: กรองตามอุปกรณ์ที่มี · เฉพาะวันนี้ หรือเปลี่ยนในแผน
+══════════════════════════════════════ */
+const EQUIP=[["db","ดัมเบล"],["bench","ม้านั่ง"],["kb","เคทเทิลเบล"],["barbell","บาร์เบล"],["bar","บาร์โหน"],["machine","เครื่องออกกำลัง"]];
+const EQUIP_KEY="fl_equip";
+function getEquip(){const v=LS.get(EQUIP_KEY,null);return Array.isArray(v)?v:["db","bench","kb"];}
+const SWAP_GROUPS=["goblet kbgoblet bwsquat bulgarian lunge stepup bwlunge squat legpress","rdl dbdeadlift slrdl swing hipthrust glutebridge bbrdl deadlift","dbbench floor pushup incline incpushup bench","incline incpushup dbbench floor pushup bench","fly inclinefly floor pushup pullover","pullover dbrow fly pushup","dbrow row1 csrow renegade superman pullup row","ohp seatedohp pikepushup lateral","lateral revfly frontraise ohp pikepushup","curl hammer inclinecurl conccurl pullup","skull ohext kickback benchdip floor pushup","plank sideplank legraise crunch russiantwist renegade","crunch legraise russiantwist woodchop plank sideplank","calfraise bwcalf","farmer swing stepup"].map(g=>g.split(" "));
+const F3_TIMED={plank:1,sideplank:1},f3Loaded=k=>F3.E[k].eq.some(q=>q!=="bench"&&q!=="bar");
+function swapOptions(key,have){
+  const own=SWAP_GROUPS.filter(g=>g[0]===key),gs=own.length?own:SWAP_GROUPS.filter(g=>g.includes(key)),seen=new Set([key]),out=[];
+  const E=F3.E,me=E[key];
+  gs.forEach(g=>g.forEach(k=>{if(seen.has(k))return;seen.add(k);
+    const sc=E[k].pri.filter(m=>me.pri.includes(m)).length*2+(E[k].pri.some(m=>me.sec.includes(m))||E[k].sec.some(m=>me.pri.includes(m))?1:0);
+    out.push({k,sc,ok:E[k].eq.every(q=>have.includes(q))});}));
+  return out.filter(o=>o.ok&&o.sc>0).map((o,i)=>({...o,i})).sort((a,b)=>b.sc-a.sc||a.i-b.i).map(o=>o.k);
+}
+function swapSets(ex,from,to){
+  const t=parseTarget(ex);
+  if(F3_TIMED[to])return t.timed?ex.sets:`${t.sets}x30-45 วินาที`;
+  if(t.timed)return`${t.sets}x12-15`;
+  if(from&&f3Loaded(from)&&!f3Loaded(to))return`${t.sets}x12-20`;
+  if(from&&!f3Loaded(from)&&f3Loaded(to))return`${t.sets}x8-12`;
+  return ex.sets;
+}
+/* แผนของวัน หลังสลับท่าเฉพาะวันนั้นแล้ว */
+function planDay(plan,date){
+  const d=plan&&plan.days?plan.days[planDayIndex(date)]:null,sw=LS.get(K.swap(date),null);
+  if(!d||!d.exercises||!sw)return d;
+  return{...d,exercises:d.exercises.map(e=>e&&sw[e.name]?{...sw[e.name],_orig:e.name}:e)};
+}
+function applySwap(ex,to,forever){
+  const orig=ex._orig||ex.name,date=state.date,sw={...(LS.get(K.swap(date),null)||{})};
+  if(to===null){delete sw[orig];LS.set(K.swap(date),sw);const plan=LS.get(K.plan,null);return((plan.days[planDayIndex(date)]||{}).exercises||[]).find(e=>e.name===orig)||null;}
+  const e=F3.E[to],plan=LS.get(K.plan,null),src=((plan&&plan.days[planDayIndex(date)]||{}).exercises||[]).find(x=>x.name===orig)||ex;
+  const nx={name:e.name,muscle:e.pri.map(m=>F3_MUS[m]).join(" "),sets:swapSets(src,f3Key(orig),to)};
+  if(forever){
+    const d=plan.days[planDayIndex(date)];d.exercises=d.exercises.map(x=>x.name===orig?{...x,...nx}:x);LS.set(K.plan,plan);
+    if(sw[orig]){delete sw[orig];LS.set(K.swap(date),sw);}return nx;
+  }
+  sw[orig]=nx;LS.set(K.swap(date),sw);return{...nx,_orig:orig};
+}
+function openSwap(ex,onDone,z){
+  const key=f3Key(ex._orig||ex.name)||f3Key(ex.name);let forever=false;
+  const names=((planDay(LS.get(K.plan,null),state.date)||{}).exercises||[]).map(e=>f3Key(e.name));
+  showSheet(`<div class="handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px">
+      <div><div class="sheetTitle">สลับท่า</div><div class="sheetSub">แทน ${esc(ex.name)}</div></div>
+      <button id="sw-x" aria-label="ปิด" style="background:var(--bg3);border:1px solid var(--border);border-radius:50%;width:32px;height:32px;font-size:18px;color:var(--text2);cursor:pointer;flex-shrink:0">×</button>
+    </div><div id="sw-body"></div>`,true);
+  const ov=document.getElementById("overlay");if(z&&ov)ov.style.zIndex=z;
+  document.getElementById("sw-x").onclick=closeSheet;
+  const chip=(on,at,l)=>`<button type="button" ${at} aria-pressed="${on}" style="border:1.5px solid ${on?"var(--accent)":"var(--border)"};background:${on?"var(--accent)":"transparent"};color:${on?"var(--on-accent)":"var(--text2)"};border-radius:999px;padding:8px 13px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer">${l}</button>`;
+  const draw=()=>{
+    const have=getEquip(),box=document.getElementById("sw-body");if(!box)return;
+    const opts=key?swapOptions(key,have).filter(k=>!names.includes(k)):[];
+    const need=k=>F3.E[k].eq.length?F3.E[k].eq.map(q=>EQUIP.find(x=>x[0]===q)[1]).join(" + "):"ไม่ใช้อุปกรณ์";
+    box.innerHTML=`
+      <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:7px">อุปกรณ์ที่มีตอนนี้</div>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px">${EQUIP.map(([q,l])=>chip(have.includes(q),`data-eq="${q}"`,l)).join("")}</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:7px">ใช้กับ</div>
+      <div style="display:flex;gap:7px;margin-bottom:14px">${chip(!forever,'data-sc="0"',"เฉพาะวันนี้")}${chip(forever,'data-sc="1"',"เปลี่ยนในแผนเลย")}</div>
+      ${ex._orig?`<button type="button" id="sw-back" class="btn btn-ghost btn-block" style="margin-bottom:10px">กลับไปใช้ท่าเดิม: ${esc(ex._orig)}</button>`:""}
+      ${opts.map(k=>`<button type="button" data-sw="${k}" style="display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:8px 12px 8px 8px;margin-bottom:8px;font-family:inherit;color:var(--text);cursor:pointer">
+        ${f3Thumb(k,F3.E[k].pri.includes("shoulder")||k==="pullup"?1:/deadlift/.test(k)?0:1,200)}
+        <span><b style="display:block;font-size:14px;line-height:1.35">${esc(F3.E[k].th)}</b><span style="display:block;font-size:11.5px;color:var(--text3)">${esc(F3.E[k].name)}</span><span style="display:block;font-size:12px;color:var(--text2);margin-top:2px">${need(k)} · ${esc(swapSets(ex,key,k)||"")}</span></span>
+        <span style="font-size:12.5px;font-weight:800;color:var(--accent2)">เลือก</span></button>`).join("")||`<div class="hint" style="padding:18px 0"><div class="hs">${key?"ไม่มีท่าที่ใช้กล้ามเนื้อเดียวกันด้วยอุปกรณ์ที่เลือกไว้ ลองเพิ่มอุปกรณ์ด้านบน":"ยังไม่มีท่าทดแทนสำหรับท่านี้ ลองถามโค้ชให้ปรับแผนให้"}</div></div>`}`;
+    box.querySelectorAll("[data-eq]").forEach(b=>b.onclick=()=>{const q=b.dataset.eq,h=getEquip();LS.set(EQUIP_KEY,h.includes(q)?h.filter(x=>x!==q):[...h,q]);draw();});
+    box.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>{forever=b.dataset.sc==="1";draw();});
+    const fin=(nx,msg)=>{closeSheet();toast(msg);onDone&&onDone(nx);};
+    box.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{const k=b.dataset.sw,nx=applySwap(ex,k,forever);fin(nx,forever?"เปลี่ยนท่าในแผนแล้ว":"สลับท่าเฉพาะวันนี้แล้ว");});
+    const bk=document.getElementById("sw-back");if(bk)bk.onclick=()=>fin(applySwap(ex,null),"กลับไปใช้ท่าเดิมแล้ว");
+    f3Mount();
+  };
+  draw();
+}
+
+
+/* ══════════════════════════════════════
    โหมดพาทำ (เต็มจอ): ทีละท่า ทีละเซ็ต · ภาพท่าเคลื่อนไหว · จับเวลาพัก/ท่าค้าง · เสียงพูด · จอไม่ดับ
 ══════════════════════════════════════ */
 /* อ่านเป้าจากข้อความแผน: "4×8-10", "3×30-45 วินาที", "30-45 นาที" */
@@ -1212,18 +1625,19 @@ function saveExerciseLog(date,name,sets,extra){
 }
 
 let GD=null;
+function guideItem(ex){
+    const tgt=parseTarget(ex),last=lastExLog(ex.name,state.date);
+    const sug=tgt.timed?null:suggestNext(ex.name,last,tgt.lo,tgt.hi);
+    const lastW=((last&&last.sets)||[]).map(s=>+s.kg||0).filter(Boolean);
+    return{ex,tgt,sug,kg:sug?sug.kg:(lastW.length?Math.max(...lastW):0),reps:tgt.timed?holdTarget(tgt,last):(sug?sug.reps:tgt.lo),done:[],saved:false,key:diagramKeyOf(ex.name),f3:f3Key(ex.name)};
+  }
 function openGuide(){
-  const plan=LS.get(K.plan,null),today=plan&&plan.days?plan.days[planDayIndex(state.date)]:null;
+  const plan=LS.get(K.plan,null),today=planDay(plan,state.date);
   const exs=(today&&today.exercises)||[];
   if(!exs.length){toast("วันนี้ไม่มีท่าในแผน");return;}
   const doneList=LS.get(K.workout(state.date),[]);
   let list=exs.filter(e=>!doneList.includes(e.name));if(!list.length)list=exs.slice();
-  const items=list.map(ex=>{
-    const tgt=parseTarget(ex),last=lastExLog(ex.name,state.date);
-    const sug=tgt.timed?null:suggestNext(ex.name,last,tgt.lo,tgt.hi);
-    const lastW=((last&&last.sets)||[]).map(s=>+s.kg||0).filter(Boolean);
-    return{ex,tgt,sug,kg:sug?sug.kg:(lastW.length?Math.max(...lastW):0),reps:tgt.timed?holdTarget(tgt,last):(sug?sug.reps:tgt.lo),done:[],saved:false,key:diagramKeyOf(ex.name)};
-  });
+  const items=list.map(guideItem);
   stopRestTimer();
   GD={date:state.date,items,i:0,phase:items[0].tgt.timed?"holdReady":"set",end:0,t0:Date.now(),prs:[],advance:false,lastLeft:null};
   let el=document.getElementById("guide");
@@ -1289,12 +1703,14 @@ function renderGuide(){
       <button data-g="voice" aria-label="เปิดปิดเสียงพูด" style="${bs};width:38px;height:38px;border-radius:50%;font-size:16px">${voiceOn()?"🔊":"🔇"}</button>
     </div>
     <div style="height:6px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-bottom:6px"><div style="height:100%;width:${totalSets?Math.round(doneSets/totalSets*100):0}%;background:linear-gradient(90deg,var(--green),var(--teal));transition:width .4s"></div></div>
-    ${done?"":`<div id="g-fig" style="min-height:120px">${show.key?exFigureAt(show.key,0):`<div style="text-align:center;font-size:64px;padding:20px 0">💪</div>`}</div>
+    ${done?"":`<div id="g-fig" style="min-height:120px">${show.f3&&F3.ok()?`<canvas id="g-cv" width="560" height="440" role="img" aria-label="หุ่น 3 มิติสาธิตท่า" style="display:block;width:100%;max-width:350px;margin:0 auto"></canvas>`:show.key?exFigureAt(show.key,0):`<div style="text-align:center;font-size:64px;padding:20px 0">💪</div>`}</div>
     <div style="text-align:center;font-size:20px;font-weight:900;color:var(--text);margin-top:2px">${esc(show.ex.name)}</div>
-    <div style="text-align:center;font-size:11.5px;color:var(--text3);margin-bottom:10px">เป้า ${esc(show.ex.sets||"")}${show.ex.muscle?" · "+esc(show.ex.muscle):""}</div>`}
+    <div style="text-align:center;font-size:11.5px;color:var(--text3);margin-bottom:10px">เป้า ${esc(show.ex.sets||"")}${show.ex.muscle?" · "+esc(show.ex.muscle):""}</div>
+    ${show.f3?`<div style="text-align:center;font-size:12.5px;line-height:1.6;color:var(--text2);margin:-4px 0 8px">${F3.E[show.f3].cue.map(esc).join(" · ")}</div>`:""}`}
     <div style="flex:1"></div>
     <div>${panel}</div>
-    ${done?"":`<button data-g="skip" style="background:none;border:none;color:var(--text3);font-family:inherit;font-size:12px;margin-top:10px;cursor:pointer;align-self:center">ข้ามท่านี้ →</button>`}`;
+    ${done?"":`<div style="display:flex;justify-content:center;gap:10px;margin-top:6px">${!cur.done.length&&(GD.phase==="set"||GD.phase==="holdReady")&&cur.f3?`<button data-g="swap" style="background:none;border:none;color:var(--accent2);font-family:inherit;font-size:13px;font-weight:700;padding:10px 12px;cursor:pointer">อุปกรณ์ไม่ว่าง สลับท่า</button>`:""}<button data-g="skip" style="background:none;border:none;color:var(--text3);font-family:inherit;font-size:13px;padding:10px 12px;cursor:pointer">ข้ามท่านี้ →</button></div>`}`;
+  const gcv=document.getElementById("g-cv");if(gcv)f3Drag(gcv,show.f3);
 }
 function guideSaveItem(it){
   if(!it||it.saved||!it.done.length)return;
@@ -1329,6 +1745,7 @@ function guideAction(a){
   if(a==="kg-"||a==="kg+"){if(wUnit()==="lb"){const v=wToDisp(cur.kg)||0,st=v<45?2.5:5;cur.kg=wFromDisp(Math.max(0,Math.round((v+(a==="kg+"?st:-st))*2)/2));}else{const st=cur.kg<20?1:2.5;cur.kg=Math.max(0,+(cur.kg+(a==="kg+"?st:-st)).toFixed(1));}renderGuide();return;}
   if(a==="reps-"||a==="reps+"){cur.reps=Math.max(1,cur.reps+(a==="reps+"?1:-1));renderGuide();return;}
   if(a==="sec-"||a==="sec+"){cur.reps=Math.max(5,cur.reps+(a==="sec+"?5:-5));renderGuide();return;}
+  if(a==="swap"){openSwap(cur.ex,nx=>{if(!GD||!nx)return;const it=guideItem(nx);GD.items[GD.i]=it;GD.phase=it.tgt.timed?"holdReady":"set";say(`เปลี่ยนเป็น ${F3.E[it.f3]?F3.E[it.f3].th:nx.name}`);renderGuide();},9995);return;}
   if(a==="setdone"){unlockRestAudio();cur.done.push({kg:cur.kg,reps:cur.reps});guideAfterSet();return;}
   if(a==="holdstart"){unlockRestAudio();GD.phase="countdown";GD.end=Date.now()+3000;GD.lastLeft=null;renderGuide();return;}
   if(a==="holdstop"){const s=Math.max(1,Math.round((Date.now()-GD.holdStart)/1000));cur.done.push({kg:0,reps:s});guideAfterSet();return;}
@@ -1364,6 +1781,10 @@ function startGuideAnim(){
     if(ts-last<33)return;last=ts; // ~30 เฟรม/วินาที พอลื่นและประหยัดแบต
     const box=document.getElementById("g-fig");if(!box)return;
     const it=GD.phase==="rest"&&GD.advance?GD.items[GD.i+1]:gCur();
+    const cv=document.getElementById("g-cv");
+    if(cv&&it&&it.f3){const per=GD.phase==="rest"?3600:it.tgt.timed?3200:2800;if(!cv._bg)cv._bg=f3Bg(cv);
+      let ok=false;try{ok=f3Frame(cv,it.f3,reduce?1:(1-Math.cos(2*Math.PI*((ts%per)/per)))/2,cv._bg);}catch(_){}
+      if(!ok)cv.remove();return;}
     if(!it||!it.key)return;
     if(reduce){if(box.dataset.k!==it.key){box.dataset.k=it.key;box.innerHTML=exFigureAt(it.key,0);}return;} // ผู้ใช้ตั้งค่าลดการเคลื่อนไหว → ภาพนิ่ง
     const period=GD.phase==="rest"?3600:it.tgt.timed?3200:2400;
@@ -1379,7 +1800,7 @@ function closeGuide(){
 }
 
 const MODEL="claude-sonnet-5";
-const APP_VERSION="2026.12.07.1"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
+const APP_VERSION="2026.12.23.1"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
 
 /* ── storage ── */
 const LS={
@@ -1387,7 +1808,7 @@ const LS={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){console.error(e);window.__lsFailAt=Date.now();try{toast("⚠️ บันทึกไม่สำเร็จ — พื้นที่เก็บข้อมูลในเครื่องเต็ม กรุณาสำรองข้อมูล (เพิ่มเติม → สำรอง) แล้วลบข้อมูลเก่า");}catch(_){}return false;}},
   del(k){localStorage.removeItem(k);}
 };
-const K={profile:"fl_profile",key:"fl_key",body:"fl_body",plan:"fl_plan",fav:"fl_fav",food:d=>"fl_food_"+d,workout:d=>"fl_wk_"+d,cardio:d=>"fl_cardio_"+d,exlog:d=>"fl_exlog_"+d,exhist:"fl_exhist",dcal:d=>"fl_dcal_"+d,water:d=>"fl_water_"+d,fast:"fl_fast",override:"fl_override",tdeeAdj:"fl_tdee_adj",mealTpl:"fl_meal_tpl",theme:"fl_theme",foodDB:"fl_food_db",journal:d=>"fl_journal_"+d,coachMsgs:"fl_coach_msgs",coachHist:"fl_coach_hist",coachMemo:"fl_coach_memo",shape:"fl_shape",checkin:"fl_checkin"};
+const K={profile:"fl_profile",key:"fl_key",body:"fl_body",plan:"fl_plan",fav:"fl_fav",food:d=>"fl_food_"+d,workout:d=>"fl_wk_"+d,cardio:d=>"fl_cardio_"+d,exlog:d=>"fl_exlog_"+d,exhist:"fl_exhist",dcal:d=>"fl_dcal_"+d,water:d=>"fl_water_"+d,fast:"fl_fast",override:"fl_override",tdeeAdj:"fl_tdee_adj",mealTpl:"fl_meal_tpl",theme:"fl_theme",foodDB:"fl_food_db",journal:d=>"fl_journal_"+d,coachMsgs:"fl_coach_msgs",coachHist:"fl_coach_hist",coachMemo:"fl_coach_memo",shape:"fl_shape",checkin:"fl_checkin",swap:d=>"fl_swap_"+d};
 
 /* ── date ── */
 const todayStr=()=>new Date().toLocaleDateString("sv-SE");
@@ -1774,7 +2195,7 @@ function render(){
   const p=LS.get(K.profile,null);
   if(!p){app.innerHTML=viewSetup();bindSetup();return;}
   app.innerHTML=`<div class="scroll" id="scroll">${renderTab()}</div>${dateBar()}<button class="fab" id="fab">💬</button>${tabBar()}`;
-  bindCommon();bindTab();
+  bindCommon();bindTab();f3Mount();
 }
 
 /* ── Mini Calendar ── */
@@ -4093,7 +4514,7 @@ function viewWorkout(){
       <div class="err" id="gen-err" style="margin-top:8px;text-align:center"></div>
     </div>`;
   }else{
-    const di=planDayIndex(state.date),today=plan.days?.[di];
+    const di=planDayIndex(state.date),today=planDay(plan,state.date);
     const done=LS.get(K.workout(state.date),[]);
     const exlog=LS.get(K.exlog(state.date),{});
     const total=today?.exercises?.length||0,doneCount=done.length;
@@ -4127,7 +4548,7 @@ function viewWorkout(){
           const d=done.includes(ex.name);
           const log=exlog[ex.name];
           const last=lastExLog(ex.name,state.date);
-          const diag=getDiagram(ex.name);
+          const fk=f3Key(ex.name),diag=fk?`<div data-exlog="${i}" style="cursor:pointer">${f3Pair(fk)}</div>`:getDiagram(ex.name);
           const logLine=log?.sets?`${log.sets.length} เซ็ต · ${log.sets.map(s=>(s.kg||0)+"×"+(s.reps||0)).join(", ")}`:(log?.detail||"");
           const lastLine=last?.sets?`${last.sets.map(s=>(s.kg||0)+"×"+(s.reps||0)).join(", ")}`:(last?.detail||"");
           return`<div class="exrow" style="opacity:${d?.6:1};flex-wrap:wrap">
@@ -4135,11 +4556,12 @@ function viewWorkout(){
             <div style="flex:1;min-width:0;cursor:pointer" data-exlog="${i}">
               <div style="font-size:14px;font-weight:600;color:var(--text)">${esc(ex.name)}</div>
               <div style="font-size:11px;color:var(--text3)">
-                ${logLine?`<span style="color:var(--accent2)">บันทึก: ${esc(logLine)}</span>`:(lastLine?`ครั้งก่อน: ${esc(lastLine)}`:esc(ex.muscle||""))}
+                ${logLine?`<span style="color:var(--accent2)">บันทึก: ${esc(logLine)}</span>`:(lastLine?`ครั้งก่อน: ${esc(lastLine)}`:esc(ex.muscle||""))}${ex._orig?`<span style="display:block;color:var(--amber)">วันนี้ใช้แทน ${esc(ex._orig)}</span>`:""}
               </div>
             </div>
             <div style="font-size:12px;font-weight:700;color:var(--accent2);align-self:flex-start">${esc(ex.sets||"")}</div>
             ${diag?`<div style="width:100%;text-align:center;margin-top:8px;padding:6px 0 2px;border-top:1px solid var(--border)">${diag}</div>`:""}
+            ${fk?`<button data-swapex="${i}" class="btn btn-ghost btn-block" style="margin-top:8px;font-size:12.5px;padding:10px 0">อุปกรณ์ไม่ว่าง สลับท่า</button>`:""}
             <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name+" ท่าออกกำลังกาย วิธีทำ")}" target="_blank" rel="noopener" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:8px 0;border-radius:10px;background:var(--red-bg);color:var(--red);font-size:11.5px;font-weight:700;text-decoration:none;">🎥 ดูวิดีโอสาธิตจริง</a>
           </div>`;
         }).join("")}
@@ -4406,8 +4828,7 @@ function bindWorkout(){
   const awk=document.getElementById("add-weight-kcal");
   if(awk)awk.onclick=()=>{
     const plan2=LS.get(K.plan,null);if(!plan2)return;
-    const s2=new Date(plan2.createdAt+"T00:00:00"),c2=new Date(state.date+"T00:00:00");
-    const di2=((Math.floor((c2-s2)/86400000)%7)+7)%7,today2=plan2.days?.[di2];
+    const today2=planDay(plan2,state.date);
     if(!today2)return;
     const done2=LS.get(K.workout(state.date),[]);
     const wkBody=latestBodyMerged();
@@ -4420,7 +4841,8 @@ function bindWorkout(){
   // เปิด sheet บันทึกน้ำหนัก/reps ของท่า
   const plan=LS.get(K.plan,null);
   if(plan){
-    const di=planDayIndex(state.date),today=plan.days?.[di];
+    const today=planDay(plan,state.date);
+    document.querySelectorAll("[data-swapex]").forEach(b=>b.onclick=()=>openSwap(today.exercises[+b.dataset.swapex],()=>render()));
     document.querySelectorAll("[data-exlog]").forEach(el=>el.onclick=()=>{
       const ex=today.exercises[+el.dataset.exlog];
       openExLog(ex);
@@ -4527,6 +4949,7 @@ function tickRest(){
 function stopRestTimer(){clearInterval(window._rtI);restT=null;const el=document.getElementById("rest-timer");if(el)el.remove();}
 
 function openExLog(ex){
+  const exF3=f3Key(ex.name);
   const exlog=LS.get(K.exlog(state.date),{});
   const cur=exlog[ex.name]||{};
   const last=lastExLog(ex.name,state.date);
@@ -4565,6 +4988,8 @@ function openExLog(ex){
       </div>
       <button id="close-el" style="margin-left:auto;background:var(--bg3);border:1px solid var(--border);border-radius:50%;width:32px;height:32px;font-size:18px;color:var(--text2);cursor:pointer;flex-shrink:0">×</button>
     </div>
+    ${exF3?f3Panel(exF3):""}
+    ${exF3?`<button class="btn btn-ghost btn-block" id="el-swap" style="margin-bottom:10px">อุปกรณ์ไม่ว่าง สลับท่า</button>`:""}
     <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name+" ท่าออกกำลังกาย วิธีทำ")}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;padding:9px 0;border-radius:10px;background:var(--red-bg);color:var(--red);font-size:12px;font-weight:700;text-decoration:none;">🎥 ดูวิดีโอสาธิตจริง</a>
     ${(allTime1RM||cur1RM)?`<div style="display:flex;gap:8px;margin-bottom:12px">
       <div style="flex:1;background:var(--accent-bg);border-radius:var(--r-md);padding:10px;text-align:center"><div style="font-size:18px;font-weight:900;color:var(--accent2)">${cur1RM||"–"}</div><div style="font-size:9.5px;color:var(--text3)">1RM วันนี้ (kg)</div></div>
@@ -4591,6 +5016,7 @@ function openExLog(ex){
     <button class="btn-save" id="el-save">บันทึก</button>
     ${cur.sets||cur.detail?`<button class="btn btn-ghost btn-block" id="el-clear" style="margin-top:8px">ลบบันทึกนี้</button>`:""}
   `);
+  if(exF3){f3PanelBind(exF3);document.getElementById("el-swap").onclick=()=>openSwap(ex,nx=>{render();if(nx)openExLog(nx);});}
   const gb=document.getElementById("el-graph-btn");
   if(gb)gb.onclick=()=>{
     const g=document.getElementById("el-graph");
@@ -5639,7 +6065,7 @@ function buildContext(lookbackDays=7){
   let planLine="ยังไม่มีแผน";const plan=LS.get(K.plan,null);
   let planWeekLine="";
   if(plan){
-    const di=planDayIndex(d);const tp=plan.days?.[di];const wl=LS.get(K.workout(d),[]);
+    const di=planDayIndex(d);const tp=planDay(plan,d);const wl=LS.get(K.workout(d),[]);
     planLine=`วัน${PLAN_DAY_NAMES[di]} (วันที่ ${di+1}/7) - ${tp?.focus||"วันพัก"} (ทำ ${wl.length} ท่า)`;
     // ภาพรวมทั้ง 7 วัน — ไม่ใช่แค่วันนี้ ให้ AI ประเมิน pattern การพัก/volume ทั้งสัปดาห์ได้
     const weekOverview=(plan.days||[]).map((dy,i)=>{
@@ -5846,6 +6272,7 @@ ${(()=>{const pp=LS.get(K.profile,null)||{},tt=computeTargets(pp,latestBody()),c
   L.push(`เป้าหมายหลักตอนนี้: ${GOALS.find(g=>g.id===pp.goal)?.label||"-"}${pp.cutDate?` · วันที่อยากถึงเป้า ${pp.cutDate}`:""}`);
   if(c)L.push(`ลีนเร่งด่วน: ต้องลด ${c.needKg} kg ใน ${c.days} วัน → ต้องขาด ${c.reqDef} kcal/วัน · ระบบใช้ ${c.def} kcal/วัน (เพดานปลอดภัย ${c.maxDef}) ≈ ${c.perWeek} kg/สัปดาห์ · ${c.feasible?"ทันเป้า":"ไม่ทันเป้า คาดว่าถึงจริง "+c.etaDate}`);
   L.push(cy?`แคลตามวัน: เปิด (วันฝึก ${cy.nT} วัน/สัปดาห์) · วันนี้เป็น${cy.type==="train"?"วันฝึก":"วันพัก"} ${cy.delta>0?"+":""}${cy.delta} kcal`:`แคลตามวัน: ปิด (กินเท่ากันทุกวัน)`);
+  L.push(`อุปกรณ์ที่ผู้ใช้มี: ${getEquip().map(q=>(EQUIP.find(x=>x[0]===q)||[])[1]).filter(Boolean).join(", ")||"ไม่มี (ใช้น้ำหนักตัว)"} — เสนอท่าที่ทำได้ด้วยอุปกรณ์เหล่านี้เท่านั้น`);
   return L.join("\n");})()}`;
 }
 
