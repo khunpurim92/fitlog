@@ -1189,16 +1189,16 @@ function build(ps,body){
   c(T(.062*W.c,.385,s*.055),.057,T(.045*W.c,.41,s*.13),.056,G.chest);
   c(T(.075*W.w+.062*W.bl,.105,s*.03),.036+.034*W.bl,T(.082*W.c,.29,s*.032),.036,G.abs);
   c(T(-.055*W.h,0,s*.075*W.h),.088*W.h,T(-.045*W.h,-.05,s*.085*W.h),.080*W.h,G.glutes);
-  c(T(-.01,.50,s*.04),.045,T(-.005,.455,s*.15),.047);
-  const sh=T(0,.435,s*.185),A=ik(sh,ps.hand(s,T),.285,.255,nrm(ps.elbow(s,T))),dir=nrm(sub(A.end,A.mid)),bk=A.pole,a=W.a;
-  c(T(0,.445,s*.18),.062*a,mix(sh,A.mid,.34),.050*a,G.shoulder);
+  c(T(-.01,.50,s*.04),.045,T(-.005,.455+(ps.shrug||0),s*.15),.047);
+  const su=ps.shrug||0,sh=T(0,.435+su,s*.185),A=ik(sh,ps.hand(s,T),.285,.255,nrm(ps.elbow(s,T))),dir=nrm(sub(A.end,A.mid)),bk=A.pole,a=W.a;
+  c(T(0,.445+su,s*.18),.062*a,mix(sh,A.mid,.34),.050*a,G.shoulder);
   c(sh,.046*a,A.mid,.036*a);
   c(add(mix(sh,A.mid,.28),mul(bk,-.016)),.040*a,add(mix(sh,A.mid,.76),mul(bk,-.014)),.036*a,G.biceps);
   c(add(mix(sh,A.mid,.22),mul(bk,.016)),.041*a,add(mix(sh,A.mid,.74),mul(bk,.012)),.035*a,G.triceps);
   c(A.mid,.037*a,mix(A.mid,A.end,.35),.040*a);c(mix(A.mid,A.end,.35),.040*a,A.end,.025);
   const hd=ps.handDir&&ps.handDir(s)?nrm(ps.handDir(s)):dir;c(A.end,.027,add(A.end,mul(hd,.065)),.032);
   H2.push({c:add(A.end,mul(hd,.055)),dir:hd,n:nrm(crs(hd,[0,0,1]))});
-  const hip=T(0,-.01,s*.095*(.5+.5*W.h)),K=ik(hip,ps.foot(s),.43,.42,nrm(ps.knee(s))),f=K.pole,q=W.th;
+  const hip=T(0,-.01,s*.095*(.5+.5*W.h)),K=ik(hip,ps.foot(s),.43,.42,nrm(ps.knee(s))),f=K.pole,q=W.th;H2[H2.length-1].k=K.mid;
   c(hip,.082*q,K.mid,.050);
   c(add(mix(hip,K.mid,.18),mul(f,.026)),.058*q,add(mix(hip,K.mid,.82),mul(f,.012)),.045,G.quads);
   c(add(mix(hip,K.mid,.20),mul(f,-.028)),.055*q,add(mix(hip,K.mid,.85),mul(f,-.012)),.038,G.hams);
@@ -1312,6 +1312,67 @@ const st=(x)=>.105+.10*x;
 D("walk","Incline Walk","เดินชันบนลู่","glutes calves","hams quads","ตัวตรง ไม่เกาะราว|ก้าวยาวพอดี|พูดเป็นประโยคได้ = Zone 2","machine",t=>{const a=L(.27,-.27,t);return{pelvis:[0,.965],lean:6,foot:s=>{const x=a*s;return[x,st(x)+.03+(x<0?.05:0),s*.09];},knee:()=>X,toe:s=>[1,a*s<0?-.45:.12,0],hand:s=>[.10-a*s*.75,1.06,s*.24],elbow:s=>[-1,-.6,s*.2]};},()=>[[[.74,.62,.27],.46,nrm([-.16,1,0]),.016,1],[[.74,.62,-.27],.46,nrm([-.16,1,0]),.016,1],[[.67,1.06,0],.27,Z,.02,2]],()=>[[0,.045,0,.10,.80,.03,.27,4]],.95);
 D("farmer","Farmer's Carry","เดินถือดัมเบล","back","abs calves","ตัวตรง ไหล่กดลง|ก้าวสั้น สม่ำเสมอ|ไม่เอียงตัว","db",t=>{const a=L(.17,-.17,t);return{pelvis:[0,.905],lean:3,foot:s=>[a*s,.085+(a*s<0?.05:0),s*.09],knee:()=>X,toe:s=>[1,a*s<0?-.4:.05,0],hand:s=>[.03,.81,s*.27],elbow:eB};},(t,h)=>each(h,X),null,.7);
 
+// ── เคเบิล/เครื่องในยิม · cab=สลิง, tow=เสา+แผ่นน้ำหนัก, pul=รอก ──
+const cab=(a,b,r=.0125,m=1)=>{const d=sub(b,a);return[mix(a,b,.5),len(d)/2,nrm(d),r,m];};
+const pul=p=>[p,.022,Z,.05,2],han=(h,a=Z)=>[h.c,.07,a,.016,1],barB=(h,w=.24)=>[midH(h),w,Z,.014,1];
+const tow=(x,z=0,h=1.05)=>[[x,h,z,0,.045,h,.06,4],[x+(x>0?.10:-.10),.36,z,0,.05,.36,.13,3]];
+const one=p=>(t,h)=>[cab(midH(h),p),pul(p)],two=(x,y,z,a)=>(t,h)=>h.flatMap((q,i)=>{const p=[x,y,(i?1:-1)*z];return[cab(q.c,p),pul(p),han(q,a)];});
+const seatB=(x=-.05)=>[[x,.445,0,0,.19,.025,.17,3],[x,.21,0,0,.05,.21,.10,4]],backB=[-.215,.83,0,0,.022,.32,.15,3];
+const seatU={pelvis:[-.05,.565],lean:0,foot:s=>[.36,.085,s*.19],knee:s=>[1,.8,s*.1]};
+D("pushdown","Cable Triceps Pushdown","กดเคเบิลหลังแขน","triceps","","ศอกชิดลำตัว อยู่กับที่|กดจนแขนเหยียดสุด ค้าง 1 วินาที|ปล่อยขึ้นช้า ๆ ไม่ให้ศอกลอย","machine",t=>({...stand,lean:7,pelvis:[-.04,.92],hand:s=>mix([.29,1.24,s*.12],[.20,.86,s*.13],t),elbow:s=>[-1,-.5,s*.15],handDir:()=>[.6,-.5,0]}),(t,h)=>[barB(h,.20),...one([.52,2.05,0])(t,h)],()=>tow(.62),.95,.16);
+D("cablepress","Standing Cable Shoulder Press","ยืนดันไหล่ด้วยเคเบิล","shoulder","triceps","ยืนหันหลังให้เสา เกร็งท้อง|เริ่มมือข้างหู ดันขึ้นเหนือศีรษะ|ไม่แอ่นหลัง ลงช้า ๆ","machine",t=>({...stand,...press(.925,t)}),two(-.42,.14,.42),()=>[...tow(-.50,.42,.95),...tow(-.50,-.42,.95)],.5,.16);
+D("cablecurl","Cable Biceps Curl","เคิร์ลหน้าแขนด้วยเคเบิล","biceps","","ศอกชิดลำตัว อยู่กับที่|ยกขึ้นจนสุด บีบค้าง|ลงช้าจนแขนเหยียด","machine",t=>({...stand,hand:s=>mix([.16,.86,s*.17],[.25,1.24,s*.16],t),elbow:s=>[-.6,-1,s*.1]}),(t,h)=>[barB(h),...one([.62,.12,0])(t,h)],()=>tow(.72),.95,.16);
+D("cableohext","Cable Overhead Triceps Extension","เหยียดหลังแขนเหนือศีรษะด้วยเคเบิล","triceps","","ยืนหันหลังให้เสา|ศอกชี้ไปข้างหน้า ชิดศีรษะ|เหยียดจนแขนตึง แล้วกลับช้า ๆ","machine",t=>({...stand,lean:10,foot:s=>[s*.16,.085,s*.11],hand:s=>mix([-.16,1.60,s*.05],[.36,1.80,s*.07],t),elbow:s=>[.8,.5,s*.5]}),(t,h)=>h.flatMap(q=>[cab(q.c,[-.66,1.35,0])]).concat([pul([-.66,1.35,0])]),()=>tow(-.76),.85,.16);
+D("cablerow","Seated Cable Row","นั่งดึงเคเบิลเข้าลำตัว","back","biceps shoulder","หลังตรง อกเปิด|ดึงเข้าหาท้อง บีบสะบัก|ไม่โยกตัวช่วย","machine",t=>({pelvis:[-.30,.51],lean:L(12,-4,t),foot:s=>[.42,.40,s*.13],knee:()=>[.2,1,0],toe:()=>[.45,1,0],hand:s=>mix([.29,.86,s*.06],[-.12,.74,s*.09],t),elbow:s=>[-1,-.35,s*.35]}),(t,h)=>[...h.map(q=>[q.c,.05,Y,.016,1]),...one([.78,.80,0])(t,h)],()=>[...tow(.86,0,.95),[-.22,.375,0,0,.36,.025,.15,3],[-.30,.18,0,0,.05,.18,.12,4],[.54,.44,0,-20*R,.02,.17,.24,4]],.95,.2);
+D("latpulldown","Lat Pulldown","ดึงบาร์ลงด้านหน้า","back","biceps","เอนหลังเล็กน้อย อกเปิด|ดึงศอกลงข้างลำตัว|บาร์ลงถึงอกบน ไม่ดึงหลังคอ","machine",t=>({...seatU,lean:L(-4,-14,t),head:6,hand:s=>mix([.10,1.46,s*.36],[.12,1.06,s*.36],t),elbow:s=>[-.3,-1,s*.6],handDir:()=>Y}),(t,h)=>[barB(h,.50),...one([.14,2.03,0])(t,h),[[.20,.735,0],.22,Z,.055,2]],()=>[...tow(.72),[.42,2.05,0,0,.30,.03,.05,4],...seatB()],.7,.12);
+D("straightpulldown","Straight-Arm Pulldown","กดเคเบิลแขนตรง","back","triceps abs","แขนเกือบตรงตลอด|กดเป็นวงโค้งลงหาต้นขา|เกร็งท้อง ลำตัวนิ่ง","machine",t=>({...stand,lean:14,pelvis:[-.12,.91],knee:s=>[1,0,s*.1],hand:s=>mix([.50,1.46,s*.17],[.16,.80,s*.17],t),elbow:s=>[-.3,-.2,s]}),(t,h)=>[barB(h,.26),...one([.78,2.05,0])(t,h)],()=>tow(.88),.95,.16);
+D("facepull","Cable Face Pull","ดึงเคเบิลเข้าหาใบหน้า","shoulder back","biceps","ดึงเชือกเข้าหาหน้าผาก|กางศอกออก บีบสะบัก|ใช้น้ำหนักเบา คุมจังหวะ","machine",t=>({...stand,foot:s=>[s*.12,.085,s*.12],hand:s=>mix([.52,1.47,s*.05],[.16,1.60,s*.27],t),elbow:s=>mix([0,-1,s*.3],[-.3,-.1,s],t)}),(t,h)=>[...h.map(q=>cab(q.c,[.92,1.60,0])),pul([.92,1.60,0])],()=>tow(1.0),.85,.16);
+D("cablefly","Cable Crossover","เคเบิลฟลาย","chest","shoulder","ก้าวเท้าหน้า เอนตัวเล็กน้อย|ศอกงอคงมุมเดิม เหมือนกอด|บีบอกค้างตอนมือชนกัน","machine",t=>({pelvis:[.02,.89],lean:14,head:-8,foot:s=>s>0?[.26,.085,.10]:[-.32,.13,-.10],knee:()=>X,toe:s=>[1,s>0?-.05:-.6,0],hand:s=>mix([.16,1.28,s*.68],[.50,1.05,s*.04],t),elbow:s=>[-.4,-.3,s]}),two(-.10,1.95,.92,X),()=>[...tow(-.16,.98),...tow(-.16,-.98)],.35,.14);
+D("cablechest","Standing Cable Chest Press","ยืนดันอกด้วยเคเบิล","chest","triceps shoulder","ยืนหันหลังให้เสา ก้าวเท้าหน้า|ดันไปข้างหน้าระดับอก|เกร็งท้อง ไม่ให้ตัวเอนตาม","machine",t=>({pelvis:[.02,.89],lean:8,foot:s=>s>0?[.26,.085,.10]:[-.32,.13,-.10],knee:()=>X,toe:s=>[1,s>0?-.05:-.6,0],hand:s=>mix([.20,1.22,s*.33],[.56,1.27,s*.13],t),elbow:s=>[-.6,-.2,s]}),two(-.62,1.25,.42,Z),()=>[...tow(-.70,.42,.95),...tow(-.70,-.42,.95)],.6,.16);
+D("cablelateral","Cable Lateral Raise","ยกเคเบิลออกข้าง","shoulder","","รอกอยู่ต่ำ สลิงพาดหน้าตัว|ยกถึงระดับไหล่พอ|ลงช้า ไม่ปล่อยให้กระชาก","machine",t=>({...stand,hand:(s,T)=>s>0?mix([.16,.86,.06],[.09,1.35,.70],t):T(.02,.13,-.19),elbow:s=>s>0?[-1,-.1,0]:[-.6,0,-1]}),(t,h)=>[cab(h[1].c,[.16,.12,-.62]),pul([.16,.12,-.62]),han(h[1],X)],()=>tow(.02,-.72,.95).map((b,i)=>i?[.02,.36,-.84,0,.13,.36,.05,3]:b),.35,.14);
+D("cablecrunch","Cable Crunch","คุกเข่าครันช์ด้วยเคเบิล","abs","","คุกเข่า ถือเชือกข้างศีรษะ|ม้วนลำตัวลง ไม่ใช่พับสะโพก|หายใจออกตอนก้ม","machine",t=>({pelvis:[-.12,.50],lean:L(12,30,t),flex:L(0,52,t),head:L(0,18,t),foot:s=>[-.46,.10,s*.11],knee:()=>[1,-.7,0],toe:()=>[-1,-.15,0],hand:(s,T)=>T(.17,.60,s*.09),elbow:s=>[.4,-1,s*.4]}),(t,h)=>[...h.map(q=>cab(q.c,[.52,2.0,0])),pul([.52,2.0,0])],()=>tow(.62),.95,.16);
+D("cablechop","Cable Woodchop","เหวี่ยงเฉียงด้วยเคเบิล","abs","shoulder glutes","หมุนจากสะโพกและลำตัว|แขนเหยียดเกือบตรง|คุมจังหวะทั้งขาไปและกลับ","machine",E.woodchop.pose,(t,h)=>[cab(midH(h),[.16,1.98,-.80]),pul([.16,1.98,-.80])],()=>tow(.06,-.88).map((b,i)=>i?[.06,.36,-1.0,0,.13,.36,.05,3]:b),.5,.16);
+D("pallof","Pallof Press","พัลลอฟเพรส","abs","shoulder","ยืนข้างเสา จับมือชิดอก|เหยียดแขนตรง ไม่ให้ตัวบิดตามสลิง|ค้าง 2 วินาที แล้วดึงกลับ","machine",t=>({...stand,foot:s=>[0,.085,s*.17],hand:s=>mix([.17,1.20,s*.03],[.54,1.24,s*.03],t),elbow:s=>[-.4,-.6,s]}),(t,h)=>[cab(midH(h),[.20,1.22,-.80]),pul([.20,1.22,-.80])],()=>tow(.10,-.88).map((b,i)=>i?[.10,.36,-1.0,0,.13,.36,.05,3]:b),.5,.16);
+D("pullthrough","Cable Pull-Through","ดึงเคเบิลลอดขา","glutes hams","lowback","ยืนหันหลังให้เสา สลิงลอดระหว่างขา|ดันสะโพกไปหลัง หลังตรง|บีบก้นตอนยืนสุด","machine",t=>({...E.swing.pose(0),pelvis:[L(-.24,0,t),L(.80,.925,t)],lean:L(62,0,t),head:L(-30,0,t),hand:s=>mix([-.06,.52,s*.035],[.13,.82,s*.035],t)}),one([-.92,.22,0]),()=>tow(-1.02),.85,.18);
+const ck=t=>mix([-.02,.13,.09],[-.56,.42,.10],t);
+D("cablekick","Cable Glute Kickback","เตะขาหลังด้วยเคเบิล","glutes","hams","จับเสาทรงตัว เอนตัวเล็กน้อย|เตะไปข้างหลังด้วยก้น|ไม่แอ่นหลังล่าง","machine",t=>({pelvis:[-.02,.90],lean:L(16,22,t),head:-10,foot:s=>s>0?ck(t):[.05,.085,-.08],knee:s=>s>0?[1,-.1,0]:X,toe:s=>s>0?mix([1,-.1,0],[.5,-1,0],t):X,hand:s=>[.60,1.16,s*.06],elbow:s=>[-.3,-1,s*.4]}),t=>[cab(ck(t),[.52,.12,.02]),pul([.52,.12,.02]),[ck(t),.035,Y,.058,2]],()=>tow(.68),.95,.16);
+// เครื่องมีเบาะ
+const lev=(px,py,pz)=>(t,h)=>h.flatMap((q,i)=>[han(q,Y),cab(q.c,[px,py,(i?1:-1)*pz],.022,1)]),mBack=[-.40,.85,0,0,.05,.85,.16,4];
+D("chestpress","Machine Chest Press","เครื่องดันอก","chest","triceps shoulder","ปรับเบาะให้มือจับอยู่ระดับอก|สะบักแนบพนักตลอด|ดันสุดแต่ไม่ล็อกศอก","machine",t=>({...seatU,hand:s=>mix([.17,.93,s*.32],[.47,.96,s*.24],t),elbow:s=>[-.5,-.4,s]}),lev(-.02,1.62,.36),()=>[...seatB(),backB,mBack],.6,.2);
+D("shoulderpress","Machine Shoulder Press","เครื่องดันไหล่","shoulder","triceps","หลังแนบพนัก|ดันขึ้นจนแขนเกือบตึง|ลงจนมือระดับหู","machine",t=>({...seatU,...press(.565,t)}),(t,h)=>h.flatMap((q,i)=>[han(q,Z),cab(q.c,[-.40,1.05,(i?1:-1)*.36],.022,1)]),()=>[...seatB(),backB,mBack],.55,.18);
+D("pecdeck","Pec Deck Machine Fly","เครื่องหนีบอก","chest","shoulder","หลังแนบพนัก|ศอกงอเล็กน้อย คงมุมเดิม|บีบอกค้างตอนมือชนกัน","machine",t=>({...seatU,hand:s=>mix([.06,.98,s*.70],[.44,.98,s*.05],t),elbow:s=>[-.4,-.4,s]}),lev(-.10,1.62,.20),()=>[...seatB(),backB,mBack],.5,.2);
+const frontP=[.135,.88,0,0,.022,.20,.12,3],mFr=[.62,.85,0,0,.05,.85,.14,4];
+D("revpecdeck","Reverse Pec Deck","เครื่องกางแขนไหล่หลัง","shoulder back","","หันหน้าเข้าเครื่อง อกแนบเบาะ|กางออกจนแขนอยู่แนวไหล่|บีบสะบัก ไม่กระชาก","machine",t=>({...seatU,foot:s=>[.22,.085,s*.27],hand:s=>mix([.50,.99,s*.10],[.02,1.0,s*.71],t),elbow:s=>[-.3,-.3,s]}),lev(.24,1.62,.14),()=>[...seatB(),frontP,mFr],1.2,.2);
+D("machinerow","Machine Row","เครื่องดึงหลัง","back","biceps shoulder","อกแนบเบาะตลอด|ดึงศอกไปข้างหลัง บีบสะบัก|ปล่อยกลับช้าจนแขนเหยียด","machine",t=>({...seatU,foot:s=>[.22,.085,s*.27],hand:s=>mix([.44,.92,s*.22],[.09,.86,s*.25],t),elbow:s=>[-1,-.4,s*.4]}),lev(.56,1.50,.22),()=>[...seatB(),frontP,mFr],1.2,.18);
+const le=t=>{const a=L(4,84,t)*R;return[.37+.415*Math.sin(a),.70-.415*Math.cos(a),a];};
+D("legext","Leg Extension","เหยียดขาหน้าบนเครื่อง","quads","","หลังแนบพนัก เข่าตรงจุดหมุน|เหยียดจนขาเกือบตรง ค้าง 1 วินาที|ลงช้า ๆ","machine",t=>{const f=le(t);return{pelvis:[-.05,.71],lean:-6,foot:s=>[f[0],f[1],s*.12],knee:()=>[.5,1,0],toe:()=>[Math.cos(f[2]),Math.sin(f[2]),0],hand:s=>[-.02,.62,s*.27],elbow:s=>[-1,0,s*.4]};},t=>{const f=le(t),n=[Math.cos(f[2]),Math.sin(f[2]),0];return[[add([f[0],f[1],0],add(mul(n,.075),[0,.03,0])),.20,Z,.045,2],cab([.37,.66,.24],[f[0],f[1],.24],.022,1)];},()=>[[.0,.585,0,0,.28,.03,.20,3],[-.25,.95,0,6*R,.022,.32,.17,3],[.0,.28,0,0,.07,.28,.16,4]],.95,.18);
+const lc=t=>{const a=L(4,104,t)*R;return[-.47-.415*Math.cos(a),.545+.415*Math.sin(a),a];};
+D("legcurl","Lying Leg Curl","งอขาหลังบนเครื่อง","hams","calves","สะโพกแนบเบาะตลอด|งอเข่าดึงส้นเท้าเข้าหาก้น|ลงช้า ไม่ปล่อยตก","machine",t=>{const f=lc(t);return{pelvis:[-.05,.565],lean:90,head:-22,foot:s=>[f[0],f[1],s*.10],knee:()=>[-.7,-1,0],toe:()=>[-Math.sin(f[2]),-Math.cos(f[2]),0],hand:s=>[.60,.40,s*.20],elbow:s=>[-.2,-.3,s]};},t=>{const f=lc(t),n=[Math.sin(f[2]),Math.cos(f[2]),0];return[[add([f[0],f[1],0],mul(n,.075)),.20,Z,.045,2],cab([-.47,.53,.24],[f[0],f[1],.24],.022,1)];},()=>[[.05,.425,0,0,.52,.03,.19,3],[-.30,.2,0,0,.05,.2,.14,4],[.42,.2,0,0,.05,.2,.14,4]],.95,.24);
+D("hipabd","Hip Abduction Machine","เครื่องกางขา","glutes","","หลังแนบพนัก|กางเข่าออกด้วยก้น ค้าง 1 วินาที|กลับเข้าช้า ๆ","machine",t=>({...seatU,foot:s=>[.36,.085,s*L(.10,.40,t)],knee:s=>[1,.8,s*L(.05,1.3,t)],hand:s=>[-.02,.52,s*.27],elbow:s=>[-1,0,s*.4]}),(t,h)=>h.map((q,i)=>[add(q.k,[-.05,-.02,(i?1:-1)*.075]),.09,X,.045,2]),()=>[...seatB(),backB],.3,.3);
+D("hipadd","Hip Adduction Machine","เครื่องหนีบขา","quads","glutes","หลังแนบพนัก|หนีบเข่าเข้าหากัน ค้าง 1 วินาที|กลับออกช้า ๆ","machine",t=>E.hipabd.pose(1-t),(t,h)=>h.map((q,i)=>[add(q.k,[-.05,-.02,(i?-1:1)*.07]),.09,X,.04,2]),()=>[...seatB(),backB],.3,.3);
+D("hacksquat","Hack Squat","แฮกสควอท","quads glutes","hams","หลังแนบเบาะตลอด|ลงจนต้นขาขนานแผ่นเหยียบ|ไม่ล็อกเข่าตอนดันสุด","machine",t=>({pelvis:[L(-.02,.13,t),L(.92,.59,t)],lean:-24,head:14,foot:s=>[.33,.16,s*.16],knee:s=>[1,.5,s*.25],toe:s=>[1,.25,s*.2],hand:(s,T)=>T(.13,.46,s*.24),elbow:s=>[.4,-1,s*.6]}),(t,h)=>h.map(q=>han(q,X)),t=>{const x=L(-.02,.13,t),y=L(.92,.59,t);return[[x-.245,y+.25,0,24*R,.025,.36,.18,3],[-.24,.72,.30,24*R,.022,.80,.022,4],[-.24,.72,-.30,24*R,.022,.80,.022,4],[.35,.09,0,14*R,.17,.02,.30,4]];},.85,.18);
+D("smithsquat","Smith Machine Squat","สควอทสมิธแมชชีน","quads glutes","hams","บาร์วางบนบ่า ไม่ใช่คอ|เท้าเยื้องไปข้างหน้าเล็กน้อย|ลงจนต้นขาขนานพื้น","machine",t=>({pelvis:[L(-.02,-.13,t),L(.92,.50,t)],lean:L(2,18,t),foot:s=>[.12,.085,s*.17],knee:s=>[1,.1,s*.38],toe:s=>[1,-.05,s*.38],hand:(s,T)=>T(-.03,.45,s*.36),elbow:s=>[-.4,-1,s*.1],handDir:()=>[-.3,1,0]}),(t,h)=>bar(midH(h),.18),()=>[[-.06,1.05,.74,0,.025,1.05,.025,4],[-.06,1.05,-.74,0,.025,1.05,.025,4],[-.06,2.08,0,0,.03,.025,.74,4]],.75,.14);
+D("seatedcalf","Seated Calf Raise","นั่งเขย่งน่อง","calves","","ปลายเท้าอยู่บนขอบแท่น|ดันส้นขึ้นสุด ค้าง 1 วินาที|ลงช้าจนรู้สึกยืด","machine",t=>({...seatU,foot:s=>[.36,L(.13,.235,t),s*.12],knee:()=>[.8,1,0],toe:()=>[1,L(.05,-.58,t),0],hand:(s,T)=>[.30,L(.66,.76,t),s*.13],elbow:s=>[-.4,-.6,s]}),(t,h)=>[[add(midH(h.map(q=>({c:q.k}))),[-.05,.105,0]),.24,Z,.045,2],[add(midH(h.map(q=>({c:q.k}))),[.16,.12,0]),.05,Z,.14,2]],()=>[...seatB(-.08),[.53,.05,0,0,.11,.045,.22,4]],.9,.2);
+D("backext","Back Extension","เหยียดหลังบนเบาะเอียง","lowback glutes","hams","ขอบเบาะอยู่ใต้สะโพก|ยกตัวจนเป็นแนวตรง ไม่แอ่นเกิน|บีบก้นตอนขึ้น","machine",t=>({pelvis:[0,.84],lean:L(128,46,t),head:L(0,-8,t),foot:s=>[-.58,.24,s*.10],knee:()=>[1,-1,0],toe:()=>[.7,-.7,0],hand:(s,T)=>T(.15,.38,s*-.07),elbow:(s,T)=>sub(T(.1,.1,s*.6),T(0,.3,0))}),null,()=>[[.06,.70,0,-45*R,.14,.035,.17,3],[.05,.33,0,0,.035,.33,.05,4],[-.62,.12,0,-45*R,.02,.13,.20,4],[-.28,.03,0,0,.42,.025,.05,4]],.95,.18);
+const dr=t=>[[[.10,1.10,.29],.40,X,.018,1],[[.10,1.10,-.29],.40,X,.018,1]];
+D("dip","Parallel Bar Dip","ดิปส์บาร์คู่","chest triceps","shoulder","เอนตัวไปข้างหน้าเล็กน้อย|ลงจนต้นแขนขนานพื้น|ไหล่ไม่ยกหาหู","bar",t=>({pelvis:[L(-.09,-.16,t),L(1.21,.94,t)],lean:L(8,20,t),foot:s=>[L(-.42,-.46,t),L(.62,.36,t),s*.08],knee:()=>[1,-.3,0],toe:()=>[-.6,-1,0],hand:s=>[.0,1.12,s*.27],elbow:s=>[-1,.1,s*.35],handDir:()=>[1,-.1,0]}),dr,()=>[[.44,.55,.29,0,.02,.55,.02,4],[.44,.55,-.29,0,.02,.55,.02,4],[-.26,.55,.29,0,.02,.55,.02,4],[-.26,.55,-.29,0,.02,.55,.02,4]],.8,.14);
+D("hanglegraise","Hanging Leg Raise","โหนบาร์ยกขา","abs","quads","แขนเหยียด ไหล่กดลง|ยกขาด้วยท้อง ไม่แกว่งตัว|งอเข่าได้ถ้าหนักไป","bar",t=>{const a=L(-4,82,t)*R;return{pelvis:[-.04,1.25],lean:L(0,-10,t),flex:L(0,14,t),foot:s=>[-.04+Math.sin(a)*.83,1.25-Math.cos(a)*.83,s*.07],knee:()=>[Math.cos(a),Math.sin(a),0],toe:()=>[Math.sin(a)+.5*Math.cos(a),-.7*Math.cos(a)+.4*Math.sin(a),0],hand:s=>[0,2.20,s*.27],elbow:s=>[.2,-1,s*.8],handDir:()=>Y};},(t,h)=>[[midH(h),.62,Z,.016,1]],null,.8,.1);
+// ── บาร์เบล/ดัมเบลเพิ่มเติม ──
+D("bbcurl","Barbell Curl","เคิร์ลบาร์เบล","biceps","","ศอกชิดลำตัว อยู่กับที่|ไม่เหวี่ยงหลัง|ลงช้าจนแขนเหยียด","barbell",t=>({...stand,hand:s=>mix([.13,.845,s*.21],[.25,1.23,s*.20],t),elbow:s=>[-.5,-1,s*.1]}),(t,h)=>bar(midH(h),.13),null,.65);
+D("preacher","Preacher Curl","เคิร์ลพาดเบาะเอียง","biceps","","หลังแขนแนบเบาะตลอด|ลงจนแขนเกือบเหยียด|ไม่ยกศอกช่วย","machine",t=>({...seatU,lean:12,pelvis:[-.10,.565],foot:s=>[.30,.085,s*.24],hand:s=>mix([.44,.66,s*.14],[.25,1.05,s*.14],t),elbow:s=>[.2,-1,s*.1]}),(t,h)=>[barB(h,.30),[add(midH(h),[0,0,.26]),.03,Z,.10,2],[add(midH(h),[0,0,-.26]),.03,Z,.10,2]],()=>[...seatB(-.10),[.265,.70,0,50*R,.025,.19,.22,3],[.25,.30,0,0,.04,.30,.06,4]],.85,.2);
+D("ohpbar","Barbell Overhead Press","ยืนดันไหล่บาร์เบล","shoulder","triceps","เกร็งท้องและก้น ไม่แอ่นหลัง|บาร์ผ่านหน้าขึ้นตรง ๆ|ดันจนแขนตึงเหนือศีรษะ","barbell",t=>({...stand,hand:s=>mix([.17,1.42,s*.26],[.02,1.86,s*.26],t),elbow:s=>[.3,-1,s*.4],handDir:()=>Y}),(t,h)=>bar(midH(h),.18),null,.6);
+D("shrug","Dumbbell Shrug","ยักไหล่ถือดัมเบล","back","","ยกไหล่ขึ้นตรง ๆ หาหู|ค้าง 1 วินาที|ไม่หมุนไหล่","db",t=>({...stand,shrug:L(-.012,.060,t),hand:s=>[.03,L(.83,.895,t),s*.26],elbow:eB}),(t,h)=>each(h,X),null,2.45);
+D("uprightrow","Dumbbell Upright Row","ดึงดัมเบลขึ้นหน้าตัว","shoulder","back biceps","นำด้วยศอก ศอกสูงกว่ามือ|ยกถึงระดับอกพอ|หยุดถ้าเจ็บไหล่","db",t=>({...stand,hand:s=>mix([.14,.85,s*.12],[.13,1.20,s*.15],t),elbow:s=>[-.1,.7,s],handDir:()=>DN}),(t,h)=>each(h,Z),null,.55);
+// ── น้ำหนักตัว/คาร์ดิโอเพิ่มเติม ──
+D("mountain","Mountain Climber","เมาน์เทนไคลม์เบอร์","abs","shoulder quads","มืออยู่ใต้ไหล่|ดึงเข่าเข้าหาอกสลับข้าง|สะโพกไม่โด่ง","",t=>({...pu(0),foot:s=>{const k=s>0?t:1-t;return[L(-.90,-.12,k),L(.16,.20,k),s*.09];},knee:()=>[.8,-.7,0]}),null,null,.9,.24);
+D("jumpjack","Jumping Jack","กระโดดตบ","calves shoulder","quads glutes","ลงด้วยปลายเท้า เข่านุ่ม|แขนยกพร้อมกางขา|คุมจังหวะหายใจ","",t=>({pelvis:[0,L(.925,.90,t)],lean:0,foot:s=>[0,.095,s*L(.07,.38,t)],knee:s=>[1,0,s*.3],toe:s=>[1,-.2,s*.4],hand:s=>{const a=L(12,160,t)*R;return[.03,1.36-Math.cos(a)*.52,s*(.19+Math.sin(a)*.50)];},elbow:s=>[.3,-.3,s]}),null,null,.3,.12);
+const quad={pelvis:[-.28,.50],lean:82,head:-20};
+D("birddog","Bird Dog","เบิร์ดด็อก","abs lowback","glutes shoulder","มือใต้ไหล่ เข่าใต้สะโพก|เหยียดแขนกับขาข้างตรงข้าม|สะโพกไม่บิด ค้าง 2 วินาที","",t=>({...quad,foot:s=>s>0?mix([-.68,.09,.10],[-1.08,.58,.10],t):[-.68,.09,-.10],knee:()=>[.8,-1,0],toe:()=>[-1,-.2,0],hand:s=>s<0?mix([.17,.045,-.19],[.68,.62,-.18],t):[.17,.045,.19],elbow:s=>[-.4,0,s],handDir:s=>s<0&&t>.3?null:[1,.02,0]}),null,null,.95,.22);
+D("deadbug","Dead Bug","เดดบั๊ก","abs","","หลังล่างแนบพื้นตลอด|เหยียดแขนกับขาข้างตรงข้าม|หายใจออกตอนเหยียด","",t=>({...floorB,foot:s=>s>0?mix([.44,.56,.10],[.82,.26,.10],t):[.44,.56,-.10],knee:()=>[-.3,1,0],toe:()=>[.4,1,0],hand:s=>s<0?mix([-.42,.65,-.18],[-.88,.30,-.20],t):[-.42,.65,.18],elbow:s=>[0,0,s]}),null,null,.9,.26);
+D("wallsit","Wall Sit","นั่งพิงกำแพง","quads","glutes","หลังแนบกำแพง|ต้นขาขนานพื้น เข่าเหนือข้อเท้า|หายใจปกติ ไม่กลั้น","",t=>({pelvis:[-.10,L(.62,.50,t)],lean:0,foot:s=>[.33,.085,s*.13],knee:()=>[1,.8,0],hand:(s,T)=>T(.20,.06,s*.15),elbow:s=>[-.6,-.3,s]}),null,()=>[[-.235,.75,0,0,.02,.75,.45,4]],.8,.18);
+const pd=(t,s)=>{const a=(L(65,-115,t)+(s>0?0:180))*R;return[.20+.17*Math.cos(a),.36+.17*Math.sin(a),s*.10];};
+D("bike","Stationary Bike","ปั่นจักรยาน","quads","hams calves glutes","ปรับเบาะให้เข่างอเล็กน้อยตอนลงสุด|หลังตรง ไหล่ผ่อนคลาย|พูดเป็นประโยคได้ = Zone 2","machine",t=>({pelvis:[-.18,1.03],lean:24,head:-14,foot:s=>add(pd(t,s),[0,.06,0]),knee:()=>[1,.4,0],toe:()=>[1,-.15,0],hand:s=>[.42,1.22,s*.18],elbow:s=>[-.4,-1,s*.4]}),t=>[cab([.20,.36,0],pd(t,1),.016,1),cab([.20,.36,0],pd(t,-1),.016,1),[[.62,.34,0],.03,Z,.24,2],[[.42,1.20,0],.22,Z,.018,2]],()=>[[-.20,.915,0,0,.13,.03,.09,3],[-.12,.46,0,14*R,.028,.44,.03,4],[.50,.76,0,10*R,.028,.44,.03,4],[.18,.05,0,0,.58,.025,.05,4],[.18,.33,0,0,.36,.03,.03,4]],.95,.14);
+D("rower","Rowing Machine","เครื่องกรรเชียงบก","back quads","hams biceps glutes","ถีบขาก่อน แล้วเอนตัว แล้วดึงแขน|ขากลับทำย้อนลำดับ|หลังตรงตลอด","machine",t=>({pelvis:[L(-.12,-.50,t),.42],lean:L(26,-14,t),foot:s=>[.30,.26,s*.10],knee:()=>[.1,1,0],toe:()=>[.6,1,0],hand:s=>mix([.58,.74,s*.12],[-.38,.66,s*.12],t),elbow:s=>[-1,-.2,s*.3]}),(t,h)=>[barB(h,.20),cab(midH(h),[.74,.46,0]),[[.84,.36,0],.05,Z,.22,2]],t=>[[L(-.12,-.50,t),.30,0,0,.13,.025,.13,3],[-.05,.22,0,0,.85,.03,.04,4],[-.82,.10,0,0,.03,.10,.18,4],[.37,.25,0,-35*R,.015,.13,.18,4]],.95,.18);
 /* ── ตัวเรนเดอร์ ── */
 const VS="attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 const FS=`precision highp float;
@@ -1399,20 +1460,56 @@ return{E,build,render,draw,basis,ok:init,has:k=>!!E[k]};
 })();
 /* ── เลือกท่า 3 มิติจากชื่อท่า ── */
 const F3_NAMES={};Object.keys(F3.E).forEach(k=>{F3_NAMES[F3.E[k].name.toLowerCase()]=k;F3_NAMES[F3.E[k].th]=k;});
+const F3_RULES=[ // เรียงจากเจาะจงไปกว้าง · ชื่อท่าเป็นตัวพิมพ์เล็ก
+  [/farmer|ฟาร์มเมอร์/,"farmer"],
+  [/upright row|อัพไรท์/,"uprightrow"],[/shrug|ยักไหล่/,"shrug"],
+  [/pallof|พัลลอฟ/,"pallof"],[/pull.?through|ลอดขา/,"pullthrough"],[/face.?pull|เฟซพูล|เฟสพูล/,"facepull"],
+  [/(cable|เคเบิล).*(wood.?chop|chop|twist|rotation|ผ่าฟืน)|(wood.?chop).*(cable|เคเบิล)/,"cablechop"],
+  [/(cable|เคเบิล|kneeling|rope|เชือก).*(crunch|ครัน)/,"cablecrunch"],
+  [/(reverse|rear|รีเวิร์ส).*(pec|delt machine|machine|เครื่อง)|(pec deck|เครื่อง).*(reverse|rear|ไหล่หลัง)/,"revpecdeck"],
+  [/pec.?deck|butterfly|machine (chest )?fly|chest fly machine|เครื่องหนีบอก/,"pecdeck"],
+  [/(cable|เคเบิล).*(reverse|rear|ไหล่หลัง)|(reverse|rear).*cable/,"facepull"],
+  [/cross.?over|(cable|เคเบิล).*(fly|flye|ฟลาย)|(fly|flye).*(cable|เคเบิล)/,"cablefly"],
+  [/push.?down|press.?down|พุชดาวน์|พุชดาว|กดเคเบิลหลังแขน/,"pushdown"],
+  [/(straight|stiff).?arm.*(pull|กด)|pullover.*cable|cable.*pullover|กดเคเบิลแขนตรง/,"straightpulldown"],
+  [/lat pull|pull.?down|พูลดาวน์|พูลดาว|แลทพูล/,"latpulldown"],
+  [/(cable|เคเบิล|rope|เชือก).*(overhead|เหนือ).*(tricep|ไตรเซป|extension|หลังแขน)|(overhead|เหนือ).*(cable|เคเบิล|rope).*(tricep|extension)|overhead.*(tricep|extension).*(cable|rope)/,"cableohext"],
+  [/(cable|เคเบิล|rope).*(tricep|ไตรเซป|หลังแขน)/,"pushdown"],
+  [/(cable|เคเบิล).*(shoulder|overhead|military|ไหล่).*(press|เพรส|ดัน)|(cable|เคเบิล).*ดันไหล่|ดันไหล่.*เคเบิล/,"cablepress"],
+  [/(cable|เคเบิล).*(press|เพรส|ดันอก)|ดันอก.*เคเบิล/,"cablechest"],
+  [/(cable|เคเบิล).*(lateral|side raise|front raise|ยก.{0,12}ข้าง)|(lateral|side) raise.*cable/,"cablelateral"],
+  [/(cable|เคเบิล).*(curl|เคิร์ล)|curl.*(cable|เคเบิล|rope)/,"cablecurl"],
+  [/(cable|เคเบิล).*(kick.?back|เตะ|glute|hip ext)|glute kick.?back/,"cablekick"],
+  [/rowing machine|\brower\b|\berg\b|กรรเชียงบก|row machine|เครื่องพาย/,"rower"],
+  [/(cable|เคเบิล|v-?bar|low).*(row|โรว์|ดึง)|seated row|นั่งดึง|ซีทโรว์|ซีทเต็ดโรว์/,"cablerow"],
+  [/(machine|เครื่อง|t-?bar|hammer strength|iso).*(row|โรว์|ดึงหลัง)/,"machinerow"],
+  [/leg extension|knee extension|เลกเอ็กซ์|เลก เอ็กซ์|เหยียดขา(หน้า)?/,"legext"],
+  [/leg curl|hamstring curl|เลกเคิร์ล|เลก เคิร์ล|งอขาหลัง/,"legcurl"],
+  [/abduct|กางขา/,"hipabd"],[/adduct|หนีบขา/,"hipadd"],[/hack|แฮกสควอท/,"hacksquat"],
+  [/smith.*(squat|สควอท)|(squat|สควอท).*smith|สมิธ.*สควอท/,"smithsquat"],
+  [/(seated|นั่ง).*(calf|น่อง)/,"seatedcalf"],
+  [/back extension|hyper.?ext|แบ็กเอ็กซ์|เหยียดหลังบน/,"backext"],
+  [/(machine|เครื่อง|smith|สมิธ).*(shoulder|overhead|ไหล่)|(shoulder|overhead) press machine/,"shoulderpress"],
+  [/(machine|เครื่อง|hammer strength).*(chest|bench|incline|press|อก)|chest press( machine)?$|seated chest press/,"chestpress"],
+  [/smith.*(bench|incline|press)/,"bench"],
+  [/(hanging|captain|โหน).*(leg|knee|ขา|เข่า)|knee raise|toes.?to.?bar/,"hanglegraise"],
+  [/(parallel|bar|chest|assisted|machine|บาร์คู่).*(\bdips?\b|ดิปส์)|\bdips?\b.*(bar|machine|station)/,"dip"],
+  [/preacher|พรีชเชอร์|สก็อตเคิร์ล/,"preacher"],
+  [/(barbell|ez|บาร์เบล).*(curl|เคิร์ล)/,"bbcurl"],
+  [/(barbell|บาร์เบล).*(overhead|shoulder|military|ดันไหล่)|military press/,"ohpbar"],
+  [/mountain|เมาน์เทน/,"mountain"],[/jumping jack|กระโดดตบ/,"jumpjack"],[/bird.?dog|เบิร์ดด็อก/,"birddog"],[/dead.?bug|เดดบั๊ก/,"deadbug"],[/wall.?sit|พิงกำแพง/,"wallsit"],
+  [/\b(bike|cycling|cycle|spinning)\b|จักรยาน|ปั่น/,"bike"],
+  [/leg raise|ยกขา/,"legraise"],[/floor press|ดัน.*บนพื้น/,"floor"],[/pike|ก้นโด่ง/,"pikepushup"],
+  [/(incline|เอียง|ม้านั่ง).*(push.?up|วิดพื้น)|(push.?up|วิดพื้น).*(incline|เอียง|ม้านั่ง)/,"incpushup"],
+  [/superman|ซูเปอร์แมน/,"superman"],[/swing|สวิง|เหวี่ยงเคท/,"swing"],[/\bdips?\b|ดิปส์/,"benchdip"],
+  [/(tricep|ไตรเซป|หลังแขน).*(overhead|เหนือ)|(overhead|เหนือ).*(tricep|ไตรเซป|extension|หลังแขน)/,"ohext"],
+  [/hammer|แฮมเมอร์/,"hammer"],
+];
 function f3Key(name){
   const n=(name||"").toLowerCase().trim();if(F3_NAMES[n])return F3_NAMES[n];
   const isDb=/dumbbell|ดัมเบล|\bdb\b/.test(n),isBar=/barbell|บาร์เบล/.test(n);
-  if(/farmer|ฟาร์มเมอร์/.test(n))return"farmer";
-  if(/leg raise|ยกขา/.test(n))return"legraise";
-  if(/floor press|ดัน.*บนพื้น/.test(n))return"floor";
-  if(/pike|ก้นโด่ง/.test(n))return"pikepushup";
-  if(/(incline|เอียง|ม้านั่ง).*(push.?up|วิดพื้น)|(push.?up|วิดพื้น).*(incline|เอียง|ม้านั่ง)/.test(n))return"incpushup";
-  if(/superman|ซูเปอร์แมน/.test(n))return"superman";
-  if(/swing|สวิง|เหวี่ยงเคท/.test(n))return"swing";
-  if(/\bdips?\b|ดิปส์/.test(n))return"benchdip";
-  if(/(tricep|ไตรเซป|หลังแขน).*(overhead|เหนือ)|(overhead|เหนือ).*(tricep|ไตรเซป|extension|หลังแขน)/.test(n))return"ohext";
-  if(/hammer|แฮมเมอร์/.test(n))return"hammer";
-  if(/cable|machine|เคเบิล|smith|leg extension|leg curl|เลกเคิร์ล/.test(n)&&!/leg press|pulldown|pull.down/.test(n))return null; // ไม่มีภาพที่ตรงท่า → ไม่แสดง ดีกว่าแสดงผิด
+  if(!(isDb&&/lateral|curl|press|row/.test(n)&&!/cable|เคเบิล|upright|preacher|floor|hammer/.test(n)))for(const[q,k]of F3_RULES)if(q.test(n))return k;
+  if(/cable|machine|เคเบิล|smith/.test(n)&&!/leg press|walk|run|เดิน|วิ่ง|calf|น่อง|squat|hip thrust|lunge|crunch|deadlift/.test(n))return null; // ไม่มีภาพที่ตรงท่า → ไม่แสดง ดีกว่าแสดงผิด
   const k=getDiagramKey(name);if(!k)return null;
   const bw=/bodyweight|body weight|มือเปล่า|air squat/.test(n);
   if(k==="squat")return bw?"bwsquat":isDb?"goblet":"squat";
@@ -1498,11 +1595,19 @@ function f3PanelBind(key){
 /* ══════════════════════════════════════
    สลับท่าเมื่ออุปกรณ์ไม่พร้อม: กรองตามอุปกรณ์ที่มี · เฉพาะวันนี้ หรือเปลี่ยนในแผน
 ══════════════════════════════════════ */
-const EQUIP=[["db","ดัมเบล"],["bench","ม้านั่ง"],["kb","เคทเทิลเบล"],["barbell","บาร์เบล"],["bar","บาร์โหน"],["machine","เครื่องออกกำลัง"]];
+const EQUIP=[["db","ดัมเบล"],["bench","ม้านั่ง"],["kb","เคทเทิลเบล"],["barbell","บาร์เบล"],["bar","บาร์โหน"],["machine","เครื่อง/เคเบิล"]];
 const EQUIP_KEY="fl_equip";
 function getEquip(){const v=LS.get(EQUIP_KEY,null);return Array.isArray(v)?v:["db","bench","kb"];}
-const SWAP_GROUPS=["goblet kbgoblet bwsquat bulgarian lunge stepup bwlunge squat legpress","rdl dbdeadlift slrdl swing hipthrust glutebridge bbrdl deadlift","dbbench floor pushup incline incpushup bench","incline incpushup dbbench floor pushup bench","fly inclinefly floor pushup pullover","pullover dbrow fly pushup","dbrow row1 csrow renegade superman pullup row","ohp seatedohp pikepushup lateral","lateral revfly frontraise ohp pikepushup","curl hammer inclinecurl conccurl pullup","skull ohext kickback benchdip floor pushup","plank sideplank legraise crunch russiantwist renegade","crunch legraise russiantwist woodchop plank sideplank","calfraise bwcalf","farmer swing stepup"].map(g=>g.split(" "));
-const F3_TIMED={plank:1,sideplank:1},f3Loaded=k=>F3.E[k].eq.some(q=>q!=="bench"&&q!=="bar");
+const SWAP_GROUPS=["goblet kbgoblet bwsquat bulgarian lunge stepup bwlunge squat legpress","rdl dbdeadlift slrdl swing hipthrust glutebridge bbrdl deadlift","dbbench floor pushup incline incpushup bench","incline incpushup dbbench floor pushup bench","fly inclinefly floor pushup pullover","pullover dbrow fly pushup","dbrow row1 csrow renegade superman pullup row","ohp seatedohp pikepushup lateral","lateral revfly frontraise ohp pikepushup","curl hammer inclinecurl conccurl pullup","skull ohext kickback benchdip floor pushup","plank sideplank legraise crunch russiantwist renegade","crunch legraise russiantwist woodchop plank sideplank","calfraise bwcalf","farmer swing stepup",
+ "pushdown cableohext ohext skull kickback benchdip dip","cableohext pushdown ohext skull kickback benchdip","cablepress shoulderpress ohp seatedohp ohpbar pikepushup lateral","shoulderpress cablepress ohp seatedohp ohpbar pikepushup","ohpbar ohp seatedohp shoulderpress cablepress pikepushup",
+ "cablecurl curl hammer inclinecurl conccurl bbcurl preacher","bbcurl curl hammer cablecurl preacher inclinecurl","preacher conccurl inclinecurl cablecurl curl bbcurl",
+ "cablerow machinerow dbrow row1 csrow row renegade superman","machinerow cablerow csrow row1 dbrow row superman","latpulldown pullup straightpulldown pullover row1 dbrow superman","straightpulldown pullover latpulldown dbrow row1 superman",
+ "facepull revpecdeck revfly superman","revpecdeck facepull revfly","cablefly pecdeck fly inclinefly pushup floor","pecdeck cablefly fly inclinefly pushup floor","cablechest chestpress dbbench floor pushup incpushup bench","chestpress cablechest dbbench floor pushup incpushup bench","cablelateral lateral frontraise uprightrow",
+ "uprightrow lateral cablelateral ohp","shrug farmer dbrow row1","cablecrunch crunch legraise hanglegraise deadbug","hanglegraise legraise cablecrunch crunch","cablechop woodchop russiantwist sideplank","pallof cablechop plank sideplank deadbug","deadbug birddog legraise plank","birddog superman deadbug plank",
+ "pullthrough swing hipthrust glutebridge rdl","cablekick hipthrust glutebridge slrdl","hipabd glutebridge hipthrust bulgarian","hipadd goblet bwsquat","backext superman rdl birddog glutebridge",
+ "legext bulgarian goblet stepup bwlunge wallsit bwsquat","legcurl slrdl rdl glutebridge swing","hacksquat legpress goblet bulgarian bwsquat squat","smithsquat squat hacksquat goblet bwsquat bulgarian","wallsit bwsquat bwlunge","seatedcalf calfraise bwcalf","dip benchdip pushup floor dbbench",
+ "walk bike rower swing stepup jumpjack bwlunge","bike walk rower stepup jumpjack bwsquat","rower bike walk swing dbrow","jumpjack mountain walk bike swing","mountain jumpjack plank crunch"].map(g=>g.split(" "));
+const F3_TIMED={plank:1,sideplank:1,wallsit:1},f3Loaded=k=>F3.E[k].eq.some(q=>q!=="bench"&&q!=="bar");
 function swapOptions(key,have){
   const own=SWAP_GROUPS.filter(g=>g[0]===key),gs=own.length?own:SWAP_GROUPS.filter(g=>g.includes(key)),seen=new Set([key]),out=[];
   const E=F3.E,me=E[key];
@@ -1511,8 +1616,11 @@ function swapOptions(key,have){
     out.push({k,sc,ok:E[k].eq.every(q=>have.includes(q))});}));
   return out.filter(o=>o.ok&&o.sc>0).map((o,i)=>({...o,i})).sort((a,b)=>b.sc-a.sc||a.i-b.i).map(o=>o.k);
 }
+const F3_CARDIO={walk:1,bike:1,rower:1};
 function swapSets(ex,from,to){
   const t=parseTarget(ex);
+  if(F3_CARDIO[from])return F3_CARDIO[to]?ex.sets:"8x40 วินาที";
+  if(F3_CARDIO[to])return"20-30 นาที";
   if(F3_TIMED[to])return t.timed?ex.sets:`${t.sets}x30-45 วินาที`;
   if(t.timed)return`${t.sets}x12-15`;
   if(from&&f3Loaded(from)&&!f3Loaded(to))return`${t.sets}x12-20`;
@@ -1800,7 +1908,7 @@ function closeGuide(){
 }
 
 const MODEL="claude-sonnet-5";
-const APP_VERSION="2026.12.23.1"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
+const APP_VERSION="2026.12.23.2"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
 
 /* ── storage ── */
 const LS={
@@ -4548,7 +4656,7 @@ function viewWorkout(){
           const d=done.includes(ex.name);
           const log=exlog[ex.name];
           const last=lastExLog(ex.name,state.date);
-          const fk=f3Key(ex.name),diag=fk?`<div data-exlog="${i}" style="cursor:pointer">${f3Pair(fk)}</div>`:getDiagram(ex.name);
+          const fk=f3Key(ex.name),diag=fk?`<div data-exlog="${i}" style="cursor:pointer">${f3Pair(fk)}</div>`:"";
           const logLine=log?.sets?`${log.sets.length} เซ็ต · ${log.sets.map(s=>(s.kg||0)+"×"+(s.reps||0)).join(", ")}`:(log?.detail||"");
           const lastLine=last?.sets?`${last.sets.map(s=>(s.kg||0)+"×"+(s.reps||0)).join(", ")}`:(last?.detail||"");
           return`<div class="exrow" style="opacity:${d?.6:1};flex-wrap:wrap">
