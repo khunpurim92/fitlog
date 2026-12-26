@@ -96,32 +96,6 @@ body{font-family:'Noto Sans Thai',system-ui,sans-serif;background:var(--bg);colo
 .scroll{flex:1;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(100px + 56px + env(safe-area-inset-bottom));}
 ::-webkit-scrollbar{display:none;}
 
-/* ── date bar — ย้ายไปอยู่ด้านล่างเหนือ tabbar (thumb-friendly) ── */
-.datebar{
-  position:fixed;bottom:calc(56px + env(safe-area-inset-bottom));left:0;right:0;
-  max-width:430px;margin:0 auto;z-index:25;
-  background:var(--bar-bg2,rgba(14,14,22,0.93));
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
-  border-top:1px solid var(--border);border-bottom:none;
-  padding:10px 16px;
-  display:flex;align-items:center;gap:10px;
-}
-.navbtn{
-  width:44px;height:44px;border-radius:12px;border:1px solid var(--border);
-  background:var(--card);color:var(--accent2);font-size:20px;font-weight:700;
-  cursor:pointer;display:flex;align-items:center;justify-content:center;
-  transition:background .15s;flex-shrink:0;
-}
-.navbtn:active{background:var(--card2);}
-.navbtn:disabled{opacity:.25;}
-.datemid{text-align:center;flex:1;}
-.datemid .d{font-size:17px;font-weight:800;color:var(--text);}
-.todaychip{
-  margin-top:3px;background:var(--accent-bg);border:1px solid rgba(124,111,247,.3);
-  color:var(--accent2);font-size:10px;font-weight:700;padding:2px 10px;
-  border-radius:20px;cursor:pointer;letter-spacing:.5px;
-}
-.todaydot{font-size:10px;color:var(--accent);font-weight:700;margin-top:3px;letter-spacing:.5px;}
 /* ── mini calendar ── */
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px;}
 .cal-wd{font-size:10px;font-weight:700;color:var(--text3);text-align:center;padding:4px 0;}
@@ -345,7 +319,6 @@ input::placeholder{color:var(--text3);}
   transition:transform .2s;
 }
 .fab:active{transform:scale(.94);}
-@media(min-width:458px){.fab{right:calc(50% - 215px + 14px);}}
 
 /* ── overlay / sheet ── */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:100;backdrop-filter:blur(4px);}
@@ -469,6 +442,62 @@ h3{font-size:15px;font-weight:700;color:var(--text);}
   font-size:10px;font-weight:700;color:var(--text3);
   text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;
 }
+
+/* ══ ดีไซน์มีมิติ "เวที" ══ --sc = สีฉาก (ตามวัน) · --sd = คู่สีเข้ม */
+:root{--sc:var(--accent);--sd:#0d0730;--hlp:66%}
+:root[data-mode=dark]{--sc:color-mix(in oklab,var(--accent) 60%,var(--sd));--hlp:84%}
+:root[data-theme=sun]{--sd:#3d0512}:root[data-theme=mon]{--sd:#552600}:root[data-theme=tue]{--sd:#3a0628}:root[data-theme=wed]{--sd:#02251d}:root[data-theme=thu]{--sd:#4d1600}:root[data-theme=fri]{--sd:#04123f}
+:root[data-mode=light][data-theme=mon]{--sc:#C08A00}
+:root[data-mode=light]{--sb-bg:color-mix(in oklab,var(--sc) 52%,var(--sd))}
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg)) fixed}
+:root[data-mode=light]{--sh1:0 1px 2px color-mix(in srgb,var(--accent) 14%,transparent),0 6px 12px -4px color-mix(in srgb,var(--accent2) 14%,transparent),0 22px 36px -16px color-mix(in srgb,var(--accent2) 30%,transparent);--hl:inset 0 1.5px 0 #fff,inset 0 -1.5px 0 color-mix(in srgb,var(--accent) 9%,transparent);--c1:#fff;--c2:color-mix(in srgb,var(--accent) 5%,#fff);--well:color-mix(in srgb,var(--accent) 11%,#eceaf2);--wellsh:inset 0 1.5px 3px color-mix(in srgb,var(--accent2) 26%,transparent),0 1px 0 #fff}
+:root[data-mode=dark]{--sh1:0 2px 3px rgba(0,0,0,.4),0 18px 30px -12px rgba(0,0,0,.75);--hl:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.35);--c1:color-mix(in srgb,var(--accent) 13%,#22222d);--c2:color-mix(in srgb,var(--accent) 5%,#15151d);--well:#0a0a10;--wellsh:inset 0 1.5px 3px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.07)}
+.scroll{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+.card,.mealcard{border:none}
+.scroll [style*="background:var(--card);border:1px solid var(--border)"]{border:none!important}
+.card,.mealcard,.scroll [style*="background:var(--card);border:1px solid var(--border)"]{background:linear-gradient(180deg,var(--c1),var(--c2))!important;box-shadow:var(--hl),var(--sh1)!important;border-radius:24px!important}
+.btn-primary,.btn-save{position:relative;border:none;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 80%,#fff),var(--accent) 48%,color-mix(in srgb,var(--accent) 86%,#000))!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),0 4px 0 color-mix(in srgb,var(--accent) 62%,#000),0 14px 24px -6px color-mix(in srgb,var(--accent) 60%,transparent)!important;border-radius:20px!important;text-shadow:0 1px 1px rgba(0,0,0,.22);padding-top:15px;padding-bottom:15px;font-size:15px}
+.btn-ghost,.addbtn{border:none!important;background:linear-gradient(180deg,var(--c1),color-mix(in srgb,var(--accent) 9%,var(--c1)))!important;color:var(--accent2)!important;box-shadow:var(--hl),0 3px 0 color-mix(in srgb,var(--accent) 20%,var(--bg3)),0 9px 14px -6px color-mix(in srgb,var(--accent2) 34%,transparent)!important;border-radius:16px!important}
+.seg{border:none;background:var(--well);box-shadow:var(--wellsh);border-radius:16px}.seg button.on{border-radius:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 8px -2px var(--accent-glow)}
+.trk{background:var(--well)!important;box-shadow:var(--wellsh)!important;height:9px!important;border-radius:9px!important;overflow:hidden}
+.trk>*{border-radius:9px!important;background-image:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 45%,rgba(0,0,0,.14))!important;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.scroll.hasStage{padding-left:0;padding-right:0;padding-top:0}
+.scroll.hasStage>*:not(.stage){margin-left:14px!important;margin-right:14px!important}
+.scroll.hasStage>button,.scroll.hasStage>.btn-block{width:calc(100% - 28px)!important}
+.topbar{display:flex;align-items:center;gap:8px;margin-bottom:6px;z-index:3}
+.dpill{display:flex;align-items:center;height:42px;border-radius:21px;background:linear-gradient(180deg,var(--c1),var(--c2));box-shadow:var(--hl),var(--sh1)}
+.topbar button{border:none;background:none;font-family:inherit;color:var(--text);cursor:pointer}
+.dpill button{height:42px;min-width:40px;font-size:20px;color:var(--accent2)}.dpill #open-cal{font-size:14px;font-weight:700;color:var(--text);padding:0 2px}.dpill button:disabled{opacity:.35}
+.topbar .dback{height:42px;padding:0 14px;border-radius:21px;font-size:12px;font-weight:700;color:var(--accent2);background:var(--accent-bg)}
+.topbar .gear{margin-left:auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,var(--c1),var(--c2));box-shadow:var(--hl),var(--sh1)}.gear svg{width:23px;height:23px}
+.stage .dpill,.stage .gear,.stage .dback{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 16px -8px rgba(0,0,0,.5)}
+.nva{stop-color:color-mix(in srgb,var(--text3) 40%,var(--c1))}.nvb{stop-color:color-mix(in srgb,var(--text3) 92%,var(--accent))}
+.nva.on{stop-color:color-mix(in srgb,var(--accent) 45%,#fff)}.nvb.on{stop-color:color-mix(in srgb,var(--accent) 88%,#000)}
+.stage .gear .nva{stop-color:#fff}.stage .gear .nvb{stop-color:rgba(255,255,255,.72)}.stage .gear circle{fill:var(--sc)}
+.tabbar{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom)*.55);max-width:402px;height:68px;padding:0 6px;border:none;border-radius:30px;background:linear-gradient(180deg,color-mix(in srgb,var(--c1) 92%,transparent),color-mix(in srgb,var(--c2) 92%,transparent));backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);box-shadow:var(--hl),0 2px 4px rgba(0,0,0,.08),0 20px 34px -10px color-mix(in srgb,var(--accent2) 46%,rgba(0,0,0,.35));align-items:center}
+.tabbar button[data-tab]{height:100%;justify-content:center;gap:3px;padding:0;font-family:inherit;font-size:11px;font-weight:600;color:var(--text2)}
+.tabbar button.on{color:var(--accent2);font-weight:800}
+.tabbar [data-tab] svg{width:30px;height:30px;filter:drop-shadow(0 2px 2px rgba(20,10,50,.22))}.tabbar .on svg{filter:drop-shadow(0 4px 5px var(--accent-glow))}
+.tabbar .fab{position:static;flex:none;width:62px;height:62px;margin:-34px 4px 0;padding:0;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 34% 24%,color-mix(in srgb,var(--accent) 45%,#fff),var(--accent) 48%,color-mix(in srgb,var(--accent) 66%,#000));box-shadow:inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 8px rgba(0,0,0,.24),0 0 0 5px var(--c1),0 14px 22px -4px color-mix(in srgb,var(--accent) 70%,transparent)}
+.toast{bottom:calc(128px + env(safe-area-inset-bottom))}
+.tiles{display:flex;flex-direction:column;justify-content:space-evenly;z-index:2;min-width:0}
+.tiles .tile{padding:10px;min-height:88px}
+.stage{position:relative;overflow:hidden;padding:calc(12px + env(safe-area-inset-top)) 14px 28px;border-radius:0 0 38px 38px;margin-bottom:18px;
+ --text:#fff;--text2:rgba(255,255,255,.84);--text3:rgba(255,255,255,.7);--green:#b4ffdc;--red:#ffb3b3;--amber:#ffdf9a;--accent2:#fff;--border:transparent;--accent:#fff;--accent-bg:rgba(255,255,255,.2);--on-accent:var(--sc);--bg3:rgba(255,255,255,.18);--card:rgba(255,255,255,.14);
+ background:radial-gradient(70% 46% at 50% 34%,color-mix(in oklab,var(--sc) var(--hlp),#fff) 0,transparent 100%),linear-gradient(180deg,color-mix(in oklab,var(--sc) 52%,var(--sd)),color-mix(in oklab,var(--sc) 88%,var(--sd)) 62%,color-mix(in oklab,var(--sc) 60%,var(--sd)));
+ box-shadow:inset 0 -2px 0 rgba(255,255,255,.22),0 24px 36px -18px color-mix(in srgb,var(--sc) 75%,#000);color:#fff}
+.stage::before{content:"";position:absolute;left:50%;top:calc(44px + env(safe-area-inset-top));width:330px;height:330px;transform:translateX(-50%);border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 0 0 44px rgba(255,255,255,.05),0 0 0 92px rgba(255,255,255,.035)}
+.stage>*{position:relative}
+.tile{border-radius:20px;padding:10px 12px;background:linear-gradient(160deg,rgba(255,255,255,.27),rgba(255,255,255,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.1),0 14px 22px -12px rgba(0,0,0,.55)}
+.stage .bignum{text-shadow:0 2px 0 rgba(0,0,0,.14),0 10px 20px rgba(0,0,0,.32)}
+.stage .card{background:none!important;box-shadow:none!important;padding:6px 6px 0;margin:0}
+.stage .trk{background:rgba(0,0,0,.25)!important;box-shadow:inset 0 2px 3px rgba(0,0,0,.3),0 1px 0 rgba(255,255,255,.2)!important}
+.stage .btn-primary{background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--sc) 16%,#fff))!important;color:color-mix(in srgb,var(--sc) 80%,#000)!important;text-shadow:none;box-shadow:inset 0 1px 0 #fff,0 4px 0 color-mix(in srgb,var(--sc) 45%,#fff),0 16px 24px -8px rgba(0,0,0,.5)!important}
+.stage .btn-ghost{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12))!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 16px -8px rgba(0,0,0,.5)!important}
+.stage [style*="border-radius:999px"]{background:rgba(255,255,255,.2)!important;color:#fff!important}
+.stage:has(+.over){padding-bottom:48px;margin-bottom:0}
+.scroll>.over{margin-top:-30px;z-index:4}
+:root[data-mode=dark]{--border:color-mix(in srgb,var(--text) 15%,transparent)}
 </style>
 </head>
 <body>
@@ -1908,7 +1937,7 @@ function closeGuide(){
 }
 
 const MODEL="claude-sonnet-5";
-const APP_VERSION="2026.12.23.3"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
+const APP_VERSION="2026.12.26.1"; // เปลี่ยนทุกครั้งที่อัปไฟล์ใหม่ — ใช้ตรวจว่ามีเวอร์ชันใหม่
 
 /* ── storage ── */
 const LS={
@@ -2302,7 +2331,8 @@ function render(){
   const app=document.getElementById("app");
   const p=LS.get(K.profile,null);
   if(!p){app.innerHTML=viewSetup();bindSetup();return;}
-  app.innerHTML=`<div class="scroll" id="scroll">${renderTab()}</div>${dateBar()}<button class="fab" id="fab">💬</button>${tabBar()}`;
+  app.innerHTML=`<div class="scroll" id="scroll">${dateBar()}${renderTab()}</div>${tabBar()}`;
+  uiDepth();
   bindCommon();bindTab();f3Mount();
 }
 
@@ -2352,34 +2382,42 @@ function openMiniCal(){
 }
 
 function dateBar(){
-  return`<div class="datebar">
-    <button class="navbtn" id="prev" title="วันก่อน">‹</button>
-    <button class="datemid" id="open-cal" style="flex:1;background:none;border:none;cursor:pointer;padding:4px 8px;border-radius:var(--r-md);transition:background .15s" onmouseenter="this.style.background='var(--bg3)'" onmouseleave="this.style.background='none'">
-      <div class="d">${fmtDate(state.date)} 📅</div>
-      ${isToday(state.date)?'<div class="todaydot">● วันนี้</div>':`<div class="todaychip" style="pointer-events:none">กลับมาวันนี้</div>`}
-    </button>
-    <button class="navbtn" id="next" ${isToday(state.date)?"disabled":""} title="วันถัดไป">›</button>
+  const td=isToday(state.date);
+  return`<div class="topbar">
+    <div class="dpill">
+      <button id="prev" aria-label="วันก่อน">‹</button>
+      <button id="open-cal" aria-label="เลือกวันที่">${td?"วันนี้ · ":""}${fmtDate(state.date)}</button>
+      <button id="next" ${td?"disabled":""} aria-label="วันถัดไป">›</button>
+    </div>
+    ${td?"":`<button class="dback" id="to-today">กลับวันนี้</button>`}
+    <button class="gear ${state.tab==="more"?"on":""}" data-tab="more" aria-label="เพิ่มเติม">${navIcon("more",state.tab==="more")}</button>
   </div>`;
 }
-
+/* ไอคอนเมนูแบบมีมิติ (วาดเอง ใช้สีของวัน) */
+function navIcon(k,on){
+  const i="nv"+k+(on?1:0),f=`fill="url(#${i})"`,w='fill="#fff" fill-opacity=".42"',P={  home:`<path ${f} d="M16 3.6 3.8 14.1c-1 .9-.4 2.4.9 2.4H6v9A3.5 3.5 0 0 0 9.500 29h13a3.500 3.500 0 0 0 3.500-3.500v-9h1.300c1.300 0 1.900-1.500.9-2.400z"/><path ${w} d="M16 5.800 6 14.400h2.600L16 8l7.400 6.400H26z"/><rect x="12.500" y="19" width="7" height="10" rx="2.200" fill="#fff" fill-opacity=".85"/>`,
+  food:`<circle cx="11" cy="11.500" r="4.500" fill="#58c98a"/><circle cx="20.500" cy="11" r="4.200" fill="#ff8a6b"/><circle cx="15.800" cy="9" r="4.300" fill="#ffc94d"/><path ${f} d="M3 14.500h26c0 6.200-3.400 10.300-7.500 11.900V28h-11v-1.600C6.400 24.800 3 20.700 3 14.500z"/><path ${w} d="M4.800 16.200h22.400c0 .8-.1 1.200-.2 1.700H5c-.1-.5-.2-.9-.2-1.700z"/>`,
+  workout:`<g transform="rotate(-28 16 16)"><rect x="8" y="14" width="16" height="4" rx="2" fill="#b9bccb"/><rect ${f} x="1.500" y="11" width="4.500" height="10" rx="2"/><rect ${f} x="5" y="7" width="6" height="18" rx="2.800"/><rect ${f} x="21" y="7" width="6" height="18" rx="2.800"/><rect ${f} x="26" y="11" width="4.500" height="10" rx="2"/><rect ${w} x="6.200" y="8.500" width="1.700" height="12" rx=".8"/><rect ${w} x="22.200" y="8.500" width="1.700" height="12" rx=".8"/></g>`,
+  body:`<rect ${f} x="3.500" y="4" width="25" height="25" rx="7.500"/><path ${w} d="M6 9.500C6 7.500 7.500 6 10 6h12c2.500 0 4 1.500 4 3.500z"/><path d="M9 15a7 7 0 0 1 14 0z" fill="#fff" fill-opacity=".92"/><path d="M16 14.500 18.800 10" stroke="#ff6b6b" stroke-width="2" stroke-linecap="round"/>`,
+  more:`<path ${f} d="M13.600 3h4.800l.8 3.500 2.300 1 3.100-1.900 3.400 3.400-1.900 3.100 1 2.300 3.500.8v0 3.600l-3.500.8-1 2.300 1.900 3.100-3.400 3.400-3.100-1.900-2.300 1-.8 3.500h-4.800l-.8-3.500-2.300-1-3.100 1.900L4 24.900l1.900-3.100-1-2.300L1.400 18.700v-4l3.500-.800 1-2.300L4 8.500l3.400-3.400 3.100 1.900 2.300-1z"/><circle cx="16" cy="16" r="5" fill="#fff" fill-opacity=".9"/>`};
+  return`<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><defs><linearGradient id="${i}" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" class="nva${on?" on":""}"/><stop offset="1" class="nvb${on?" on":""}"/></linearGradient></defs>${P[k]}</svg>`;
+}
 function tabBar(){
-  const tabs=[
-    ["home","🏠","หน้าแรก","var(--accent-bg)","var(--accent2)"],
-    ["food","🥗","อาหาร","var(--green-bg)","var(--green)"],
-    ["workout","💪","ออกกำลัง","var(--accent-bg)","var(--accent2)"],
-    ["body","⚖️","ร่างกาย","var(--amber-bg)","var(--amber)"],
-    ["more","⚙️","เพิ่มเติม","var(--bg3)","var(--text)"]
-  ];
-  return`<div class="tabbar">${tabs.map(([id,ic,label,bg,fg])=>{
-    const on=state.tab===id;
-    return`<button data-tab="${id}" class="${on?"on":""}">
-      <span class="tabpill" style="${on?`background:${bg};`:""}">
-        <span class="ic">${ic}</span>
-        ${on?`<span class="tl-inline" style="color:${fg}">${label}</span>`:""}
-      </span>
-      ${!on?`<span class="tl">${label}</span>`:""}
-    </button>`;
-  }).join("")}</div>`;
+  const b=(k,l)=>`<button data-tab="${k}" class="${state.tab===k?"on":""}" ${state.tab===k?'aria-current="page"':""}>${navIcon(k,state.tab===k)}<span>${l}</span></button>`;
+  return`<div class="tabbar">${b("home","หน้าแรก")}${b("food","อาหาร")}<button class="fab" id="fab" aria-label="ถามโค้ช AI"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path fill="#fff" d="M16 4.500C8.800 4.500 3.500 9 3.500 14.800c0 3.300 1.700 6.100 4.400 8L7 27.700c-.1.700.6 1.200 1.200.8l5.200-3.200c.8.1 1.700.2 2.600.2 7.200 0 12.500-4.500 12.500-10.700S23.200 4.500 16 4.500z"/>${[10.8,16,21.2].map(x=>`<circle cx="${x}" cy="15" r="1.900" style="fill:var(--accent)"/>`).join("")}</svg></button>${b("workout","ออกกำลัง")}${b("body","ร่างกาย")}</div>`;
+}
+/* จัดฉาก: ย้ายส่วนหัวของแต่ละแท็บขึ้นเวทีสีของวัน + ทำแถบความคืบหน้าให้เป็นหลอด */
+function uiDepth(){
+  const S=document.getElementById("scroll");if(!S)return;
+  S.querySelectorAll('.bartrack,.mt,.track,[style*="height:4px"],[style*="height:6px"]').forEach(e=>{if(e.children.length)e.classList.add("trk");});
+  const C=[...S.children];
+  let n=0;
+  if(state.tab==="home")n=3;
+  else if(state.tab==="food")n=2;
+  else if(state.tab==="workout"){const g=C.findIndex(e=>e.id==="guide-start");n=g>0?g+1:(LS.get(K.plan,null)?3:1);}
+  else if(state.tab==="body")n=latestBody()?3:2;
+  if(!n)return;
+  const st=document.createElement("div");st.className="stage";S.prepend(st);C.slice(0,n).forEach(e=>st.append(e));S.classList.add("hasStage");
 }
 
 function renderTab(){
@@ -2395,7 +2433,8 @@ function bindCommon(){
   document.getElementById("prev").onclick=()=>{state.date=addDays(state.date,-1);render();};
   document.getElementById("next").onclick=()=>{if(!isToday(state.date)){state.date=addDays(state.date,1);render();}};
   document.getElementById("open-cal").onclick=openMiniCal;
-  document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;render();});
+  document.querySelectorAll("#app [data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;render();});
+  {const tt=document.getElementById("to-today");if(tt)tt.onclick=()=>{state.date=todayStr();render();};}
   document.getElementById("fab").onclick=openCoach;
 }
 
@@ -2718,24 +2757,23 @@ function viewHome(){
   const wsT=waistTrend(state.date,14);
   const n0=v=>Number(v).toLocaleString("en-US");
   const over=remain<0;
-  const trendTxt=t=>t&&t.dir!=="flat"?`${t.dir==="down"?"ลง":"ขึ้น"} ${Math.abs(t.perWeek)} กก./สัปดาห์`:(t?"นิ่ง":"");
+  const trendTxt=t=>t&&t.dir!=="flat"?`${t.dir==="down"?"ลง":"ขึ้น"} ${Math.abs(t.perWeek)}/สัปดาห์`:(t?"นิ่ง":"");
   const trendCol=t=>t?(t.dir==="down"?"var(--green)":t.dir==="up"?"var(--amber)":"var(--text3)"):"var(--text3)";
   const pill=wtr?(wtr.dir==="down"?"น้ำหนักกำลังลง":wtr.dir==="up"?"น้ำหนักกำลังขึ้น":"น้ำหนักนิ่ง"):"";
-  const sideBlk=(label,val,unit,sub,subCol,align)=>`<div style="text-align:${align}">
+  const sideBlk=(label,val,unit,sub,subCol,align)=>`<div class="tile" style="text-align:${align}">
       <div style="font-size:12px;color:var(--text2)">${label}</div>
-      <div style="display:flex;align-items:baseline;gap:4px;justify-content:${align==="right"?"flex-end":"flex-start"}"><span style="font-size:28px;font-weight:800;color:var(--text);line-height:1.15">${val}</span><span style="font-size:12px;color:var(--text2)">${unit}</span></div>
-      <div style="font-size:12px;color:${subCol};min-height:16px">${sub||""}</div>
-      <div style="height:1px;background:var(--border);margin-top:7px"></div>
+      <div style="display:flex;align-items:baseline;gap:4px;justify-content:${align==="right"?"flex-end":"flex-start"}"><span style="font-size:23px;font-weight:800;color:var(--text);line-height:1.15">${val}</span><span style="font-size:12px;color:var(--text2)">${unit}</span></div>
+      <div style="font-size:12px;color:${subCol};min-height:18px;font-weight:600;white-space:nowrap">${sub||""}</div>
     </div>`;
   const leftB=[
     sideBlk("น้ำหนัก",weight??"–","กก.",trendTxt(wtr),trendCol(wtr),"left"),
-    (mb?.waist!=null)?sideBlk("รอบเอว",mb.waist,"ซม.",wsT&&wsT.dir!=="flat"?`${wsT.delta<0?"ลง":"ขึ้น"} ${Math.abs(wsT.delta)} ซม. ใน 14 วัน`:"",wsT?trendCol({dir:wsT.dir==="down"?"down":wsT.dir==="up"?"up":"flat"}):"var(--text3)","left")
+    (mb?.waist!=null)?sideBlk("รอบเอว",mb.waist,"ซม.",wsT&&wsT.dir!=="flat"?`${wsT.delta<0?"ลง":"ขึ้น"} ${Math.abs(wsT.delta)} ใน 14 วัน`:"",wsT?trendCol({dir:wsT.dir==="down"?"down":wsT.dir==="up"?"up":"flat"}):"var(--text3)","left")
       :(mb?.muscleMass!=null?sideBlk("กล้ามเนื้อ",mb.muscleMass,"กก.","","var(--text3)","left")
       :sideBlk("เป้าน้ำหนัก",p.targetWeight||"–","กก.",p.targetWeight&&weight?`อีก ${Math.abs(weight-p.targetWeight).toFixed(1)} กก.`:"","var(--text2)","left"))
   ];
   const rightB=[
     sideBlk("ไขมัน",bf!=null?bf:"–","%",p.targetBf?`เป้า ${p.targetBf}%`:"","var(--text2)","right"),
-    sideBlk("BMI",bmi?bmi.toFixed(1):"–","","","var(--text3)","right")
+    sideBlk("BMI",bmi?bmi.toFixed(1):"–","",p.height?`สูง ${p.height} ซม.`:"","var(--text3)","right")
   ];
   const chip=(label,v,tg,color)=>{
     const pc=Math.min(100,tg?v/tg*100:0);
@@ -2746,30 +2784,26 @@ function viewHome(){
     </div>`;
   };
 
-  let h=`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 2px 0">
-    <span style="font-size:13px;color:var(--text2)">${isToday(state.date)?"สวัสดี":"ดูข้อมูลย้อนหลัง"} · ${fmtDate(state.date)}</span>
-    ${pill?`<span style="font-size:12px;font-weight:600;color:var(--accent2);background:var(--accent-bg);border-radius:999px;padding:4px 12px">${pill}</span>`:""}
-  </div>
-  <div style="display:grid;grid-template-columns:minmax(0,1fr) 136px minmax(0,1fr);align-items:stretch;padding:4px 0 0;min-height:272px">
-    <div style="display:flex;flex-direction:column;justify-content:space-around;padding:14px 0">${leftB.join("")}</div>
+  let h=`<div style="display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);align-items:stretch;padding:0;min-height:272px">
+    <div class="tiles">${leftB.join("")}</div>
     <div style="display:flex;align-items:center;justify-content:center">${bodyAvatarSVG(weight,bf,bmi,p.gender,t.cal?eaten/t.cal:0)}</div>
-    <div style="display:flex;flex-direction:column;justify-content:space-around;padding:14px 0">${rightB.join("")}</div>
+    <div class="tiles">${rightB.join("")}</div>
   </div>
   <div style="text-align:center;padding:2px 0 0">
     <div style="font-size:13px;color:var(--text2)">${over?"เกินเป้าแล้ว":(isToday(state.date)?"วันนี้กินได้อีก":"วันนั้นเหลือ")}${dt.banked?` · <span style="color:var(--accent2)">ปรับโดยแผน</span>`:""}</div>
     <div style="display:flex;align-items:baseline;justify-content:center;gap:8px">
-      <span style="font-size:58px;font-weight:900;line-height:1.1;letter-spacing:-1px;color:${over?"var(--red)":"var(--accent)"}">${n0(Math.abs(remain))}</span>
+      <span class="bignum" style="font-size:58px;font-weight:900;line-height:1.1;letter-spacing:-1px;color:${over?"var(--red)":"var(--accent)"}">${n0(Math.abs(remain))}</span>
       <span style="font-size:15px;color:var(--text2)">kcal</span>
     </div>
     <div style="font-size:12px;color:var(--text2);line-height:1.5">กินแล้ว ${n0(eaten)} จากเป้า ${n0(t.cal)}${burn?` · ออกกำลัง ${n0(burn)} ${bonusEx?`<span style="color:var(--green)">กินเพิ่มได้ +${bonusEx}</span>`:"รวมในเป้าแล้ว"}`:""}</div>
     ${targetNoteHTML(dt,base)}
   </div>
+  <button class="btn btn-primary btn-block over" id="go-food">+ บันทึกอาหาร</button>
   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 14px">
     ${chip("โปรตีน",pEat,t.protein,"var(--accent2)")}
     ${chip("คาร์บ",cEat,t.carb,"var(--teal)")}
     ${chip("ไขมัน",fEat,t.fat,"var(--amber)")}
   </div>
-  <button class="btn btn-primary btn-block" id="go-food">+ บันทึกอาหาร</button>
   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 14px">
     <button class="btn btn-ghost" id="go-workout" style="padding:10px 4px;font-size:13px">ท่าฝึก</button>
     <button class="btn btn-ghost" id="go-body" style="padding:10px 4px;font-size:13px">ชั่งร่างกาย</button>
@@ -3012,14 +3046,23 @@ function avLevel(bf,bmi){
   return i;
 }
 /* เพิ่มแสงเงาให้ภาพดูนูน: ใช้ขอบตัวคนสร้างผิวโค้งแล้วคำนวณแสงบนแคนวาส (ไม่แก้หน้าหรือรูปร่าง) · จำผลไว้ในหน่วยความจำ ไม่บันทึกลงเครื่อง */
-const _avLit=new Map();
+const _avLit=new Map(),AV_BLANK="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+const SUIT_KEY="fl_suit",getSuit=()=>{const v=LS.get(SUIT_KEY,"full");return["full","shorts","off"].includes(v)?v:"full";};
+let _avChain=Promise.resolve(),_avKid=0;
+/* คืน {url,id}: ระหว่างวาดชุดยังไม่เสร็จจะได้ภาพว่าง ไม่แสดงภาพที่ยังไม่ใส่ชุด */
 function avLight(src){
-  const hit=_avLit.get(src);if(hit)return hit.url||src;
-  const st={url:null};_avLit.set(src,st);
+  const suit=getSuit(),hex=(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().match(/^#(..)(..)(..)$/)||[0,"6a","5c","f0"]).slice(1).map(v=>parseInt(v,16));
+  const key=src+"|"+suit+"|"+(suit==="off"?"":hex.join());
+  const hit=_avLit.get(key);if(hit)return hit;
+  if(_avLit.size>14)_avLit.clear();
+  const st={url:suit==="off"?src:AV_BLANK,id:"k"+(++_avKid)};_avLit.set(key,st);
+  const put=()=>document.querySelectorAll(`[data-avk="${st.id}"]`).forEach(e=>e.setAttribute(e.tagName.toLowerCase()==="img"?"src":"href",st.url));
+  _avChain=_avChain.then(()=>new Promise(done=>{
   const im=new Image();
   im.onload=()=>{try{
     const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement("canvas");c.width=W;c.height=H;
     const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0);
+    if(suit!=="off"&&Math.abs(W/H-.396)<.02)avSuit(c,{accent:hex,shorts:suit==="shorts"});
     const d=x.getImageData(0,0,W,H),p=d.data,k=H/396,r=Math.max(1,Math.round(7*k));
     let A=new Float32Array(W*H),B=new Float32Array(W*H);for(let i=0;i<A.length;i++)A[i]=p[i*4+3]/255;
     const al=A.slice(),n=2*r+1;
@@ -3037,18 +3080,77 @@ function avLight(src){
       for(let q=0;q<3;q++){const v=(Y+(p[j+q]-Y)*1.12)*m;p[j+q]=v+(255-v)*rim;}
     }
     x.putImageData(d,0,0);st.url=c.toDataURL("image/png");
-    document.querySelectorAll("image[data-avlit]").forEach(e=>{if(e.getAttribute("href")===src)e.setAttribute("href",st.url);});
-  }catch(e){console.warn("avLight",e);}};
-  im.src=src;return src;
+  }catch(e){console.warn("avLight",e);st.url=src;}put();setTimeout(done,0);};
+  im.onerror=()=>{st.url=src;put();done();};
+  im.src=src;}));
+  return st;
+}
+/* ชุดฝึกรัดรูป: คลุมคอถึงข้อเท้า วาดทับเฉพาะลำตัว ไม่แตะหน้า/มือ และไม่เปลี่ยนรูปร่าง · พิกัดอิงภาพขนาด 317x800 */
+function avSuit(c,o){
+  const W=c.width,H=c.height,k=H/800,X=c.getContext("2d",{willReadFrequently:true}),D=X.getImageData(0,0,W,H),p=D.data,n=W*H,cx=158.5;
+  const blur=(v,m,r)=>{r=Math.max(1,Math.round(r*k));const run=a=>{const b=new Float32Array(n);
+      for(let q=0;q<2;q++){for(let y=0;y<H;y++){let s=0,z=y*W;for(let i=0;i<r&&i<W;i++)s+=a[z+i];for(let i=0;i<W;i++){if(i+r<W)s+=a[z+i+r];if(i-r-1>=0)s-=a[z+i-r-1];b[z+i]=s;}}
+      for(let i=0;i<W;i++){let s=0;for(let y=0;y<r&&y<H;y++)s+=b[y*W+i];for(let y=0;y<H;y++){if(y+r<H)s+=b[(y+r)*W+i];if(y-r-1>=0)s-=b[(y-r-1)*W+i];a[y*W+i]=s/((2*r+1)*(2*r+1));}}}return a;};
+    const a=new Float32Array(n),w=new Float32Array(n);for(let i=0;i<n;i++){a[i]=v[i]*m[i];w[i]=m[i];}run(a);run(w);for(let i=0;i<n;i++)a[i]=w[i]>.004?a[i]/w[i]:1;return a;};
+  const S=new Float32Array(n),N=new Float32Array(n),K=new Float32Array(n),sm=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v);};
+  const hole=(x,y,a,b,r,s)=>Math.hypot((x-a)/r,(y-b)/s)<1;
+  for(let i=0;i<n;i++){const j=i*4;if(p[j+3]<8)continue;const x=(i%W)/k,y=((i/W)|0)/k,u=Math.min(1,Math.abs(x-cx)/30),arm=x<62||x>255;
+    const Y=.3*p[j]+.59*p[j+1]+.11*p[j+2],wr=404-(x<cx?(x-22)*.10:(295-x)*.10);
+    S[i]=sm(-1,1,y-(150-10*u*u))*(arm&&y>330?1-sm(-1,1,y-wr):1);
+    const sh=y>345&&y<492&&!arm&&Y<128;
+    const bad=sh||hole(x,y,108,238,15,13)||hole(x,y,211,238,15,13)||hole(x,y,cx+1,327,17,11)||(y>350&&y<492&&!arm&&x>70&&x<250&&p[j+3]<250);
+    N[i]=Y/182;K[i]=bad||p[j+3]<200?0:(S[i]>.5?1:0);}
+  const one=new Float32Array(n);{const a=blur(N,K,12),b=blur(N,K,40),O=N.slice();for(let i=0;i<n;i++){if(p[i*4+3]>8&&S[i]>0)one[i]=1;if(!K[i])N[i]=a[i]===1?b[i]:a[i];}
+    for(let q=0;q<5;q++){const t=blur(N,one,6);for(let i=0;i<n;i++)N[i]=K[i]?O[i]:t[i];}}
+  const fine=blur(N,one,2.4),wide=blur(N,one,15),
+    G=(()=>{const g=document.createElement("canvas");g.width=W;g.height=H;const t=g.getContext("2d",{willReadFrequently:true});t.scale(k,k);t.lineCap="round";t.lineJoin="round";
+      const both=f=>{f();t.save();t.translate(2*cx,0);t.scale(-1,1);f();t.restore();};
+      t.fillStyle="#0f0"; // แผงสีรอง
+      both(()=>{t.beginPath();t.moveTo(186,140);t.bezierCurveTo(196,176,214,196,240,232);t.bezierCurveTo(252,262,268,300,276,340);t.lineTo(278,420);t.lineTo(330,420);t.lineTo(330,130);t.fill();
+        t.beginPath();t.moveTo(260,250);t.lineTo(236,238);t.bezierCurveTo(214,280,210,320,220,372);t.bezierCurveTo(228,430,226,500,212,560);t.bezierCurveTo(204,590,226,640,214,730);t.lineTo(262,730);t.lineTo(256,380);t.fill();});
+      t.strokeStyle="#f00"; // ตะเข็บสีของวัน
+      both(()=>{t.lineWidth=2.6;t.beginPath();t.moveTo(186,140);t.bezierCurveTo(196,176,214,196,240,232);t.stroke();
+        t.beginPath();t.moveTo(236,238);t.bezierCurveTo(214,280,210,320,220,372);t.bezierCurveTo(228,430,226,500,212,560);t.bezierCurveTo(204,590,226,640,214,726);t.stroke();
+        t.lineWidth=2;
+        t.beginPath();t.moveTo(278,392);t.lineTo(276,340);t.bezierCurveTo(268,300,252,262,240,232);t.stroke();
+        t.lineWidth=3;t.beginPath();t.moveTo(272,392);t.lineTo(330,400);t.stroke();});
+      if(o.shorts){t.globalCompositeOperation="source-over";t.strokeStyle="#f00";}
+      return t.getImageData(0,0,W,H).data;})();
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),ac=o.accent,A=mix([24,25,34],ac,.10),B=mix([66,69,84],ac,.22),E=mix(ac,[255,255,255],.28),SO=[238,240,246];
+  for(let i=0;i<n;i++){const j=i*4;const m=S[i];if(m<=0||p[j+3]<1)continue;const x=(i%W)/k,y=((i/W)|0)/k,mid=y>335&&y<500&&x>62&&x<255?sm(335,362,y)*(1-sm(478,500,y)):0;
+    const f=fine[i]*(1-mid)+wide[i]*mid,d=Math.max(-.4,Math.min(.4,(f-1)*1.0+(fine[i]-wide[i])*(1-mid)*1.35));
+    let c=mix(A,B,G[j+1]/255*.999*(G[j+3]/255));c=mix(c,E,G[j]/255*(G[j+3]/255));
+    let l=Math.max(.35,1+d*1.7),h=Math.pow(Math.max(0,d+.16),1.5)*115;
+    for(let q=0;q<3;q++)p[j+q]=p[j+q]*(1-m)+m*Math.min(255,c[q]*l+h*(.75+.25*ac[q]/255));}
+  X.putImageData(D,0,0);
+  /* รองเท้าทรงเพรียว สีเดียวกับขา ให้เส้นขาต่อเนื่องถึงพื้น */
+  X.save();X.scale(k,k);X.clearRect(50,742,217,58);
+  for(const s of[1,-1]){X.save();if(s<0){X.translate(2*cx,0);X.scale(-1,1);}
+    const g=X.createLinearGradient(202,0,264,0),q=(c,z)=>`rgb(${c.map(v=>Math.min(255,v*z)|0)})`;g.addColorStop(0,q(A,.8));g.addColorStop(.3,q(A,1.25));g.addColorStop(.62,q(B,1.05));g.addColorStop(1,q(A,.9));
+    X.beginPath();X.moveTo(203,738);X.bezierCurveTo(203,756,202,774,204,792);X.lineTo(261,792);X.bezierCurveTo(264,776,248,768,238,755);X.bezierCurveTo(233,750,232,744,231.5,738);X.closePath();X.fillStyle=g;X.fill();
+    X.strokeStyle=q(E,1);X.lineWidth=2.4;X.beginPath();X.moveTo(214,722);X.bezierCurveTo(214,748,222,768,240,784);X.stroke();
+    const w=X.createLinearGradient(0,786,0,798);w.addColorStop(0,"#f4f5fa");w.addColorStop(1,"#b9bccb");X.fillStyle=w;X.beginPath();X.moveTo(203,787.5);X.quadraticCurveTo(232,791,261,786.5);X.quadraticCurveTo(268,792,262,797.5);X.lineTo(205,798);X.quadraticCurveTo(200,793,203,787.5);X.fill();X.restore();}
+  X.restore();
+  if(o.shorts){ // กางเกงขาสั้นทับชุด
+    const top=y=>{let a=W,b=0;for(let i=Math.round(64*k);i<253*k;i++)if(p[(Math.round(y*k)*W+i)*4+3]>128){a=Math.min(a,i);b=Math.max(b,i);}return[a/k,b/k];};
+    const w1=top(362),w2=top(425),w3=top(505),mx=(w1[0]+w1[1])/2;X.save();X.scale(k,k);X.beginPath();X.moveTo(w1[0]-1,360);X.quadraticCurveTo(mx,373,w1[1]+1,360);
+    X.bezierCurveTo(w2[1]+4,400,w2[1]+7,430,w3[1]+11,532);X.quadraticCurveTo((mx+w3[1])/2+6,543,mx+9,535);X.lineTo(mx,472);X.lineTo(mx-9,535);X.quadraticCurveTo((mx+w3[0])/2-6,543,w3[0]-11,532);X.bezierCurveTo(w2[0]-7,430,w2[0]-4,400,w1[0]-1,360);X.closePath();
+    const g=X.createLinearGradient(w2[0]-8,0,w2[1]+8,0),q=(t,z)=>`rgb(${mix(mix([34,35,46],ac,.10),[255,255,255],t).map(v=>v*z|0)})`;
+    g.addColorStop(0,q(.02,.75));g.addColorStop(.2,q(.13,1));g.addColorStop(.42,q(.03,.9));g.addColorStop(.5,q(0,.6));g.addColorStop(.58,q(.03,.9));g.addColorStop(.78,q(.11,1));g.addColorStop(1,q(0,.6));X.fillStyle=g;X.fill();X.clip();
+    const e=`rgb(${E.map(v=>v|0)})`;X.strokeStyle="rgba(255,255,255,.10)";X.lineWidth=1.2;for(const s of[-1,1]){X.beginPath();X.moveTo(mx+s*30,385);X.quadraticCurveTo(mx+s*46,450,mx+s*40,534);X.stroke();}
+    
+    X.strokeStyle="rgba(0,0,0,.4)";X.lineWidth=1.5;X.beginPath();X.moveTo(w1[0]-3,371);X.quadraticCurveTo(mx,384,w1[1]+3,371);X.stroke();
+    X.strokeStyle=e;X.lineWidth=3;for(const[s,a,b]of[[1,w2[1],w3[1]],[-1,w2[0],w3[0]]]){X.beginPath();X.moveTo((s>0?w1[1]:w1[0])-s*7,368);X.bezierCurveTo(a-s*5,400,a-s*3,430,b+s*2,536);X.stroke();}X.restore();}
+  return c;
 }
 function avImgSVG(lv,fill,w){
-  const src=avLight(avPack().imgs[lv].data),u="ai"+(++_avN);
-  const img=y=>`<image data-avlit href="${src}" x="0" y="${y}" width="200" height="390" preserveAspectRatio="xMidYMid meet"/>`;
+  const lit=avLight(avPack().imgs[lv].data),u="ai"+(++_avN);
+  const img=y=>`<image data-avk="${lit.id}" href="${lit.url}" x="0" y="${y}" width="200" height="390" preserveAspectRatio="xMidYMid meet"/>`;
   const shade=(id,rx,ry,cy)=>`<radialGradient id="${u}g"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".55" stop-color="#000" stop-opacity=".26"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><ellipse cx="103" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${u}g)"/>`;
   if(fill==null)return`<svg viewBox="0 0 200 400" width="${w||130}" height="${(w||130)*2}" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto" role="img" aria-label="ภาพอวาตาร์ของคุณ ระดับ ${lv+1}">${shade(u,58,8,391)}${img(3)}</svg>`;
   /* วงแหวนรอบแท่น = แคลที่กินแล้วเทียบเป้า */
   const over=fill>1,p=Math.max(0,Math.min(1,fill)),C=2*Math.PI*62;
-  return`<svg viewBox="-6 -4 212 422" width="168" height="334" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 -16px;overflow:visible;flex-shrink:0" role="img" aria-label="ภาพอวาตาร์ของคุณ วงแหวนแสดงว่ากินแล้ว ${Math.round(fill*100)} เปอร์เซ็นต์ของเป้า">
+  return`<svg viewBox="-6 -4 212 422" width="184" height="366" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 -28px;overflow:visible;flex-shrink:0" role="img" aria-label="ภาพอวาตาร์ของคุณ วงแหวนแสดงว่ากินแล้ว ${Math.round(fill*100)} เปอร์เซ็นต์ของเป้า">
     <defs><radialGradient id="${u}h"><stop offset="0" stop-color="var(--accent)" stop-opacity=".30"/><stop offset=".55" stop-color="var(--accent)" stop-opacity=".10"/><stop offset=".85" stop-color="var(--accent)" stop-opacity=".02"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
     <ellipse cx="100" cy="185" rx="128" ry="205" fill="url(#${u}h)"/>
     <g transform="translate(100 388) scale(1 .27)"><circle r="74" fill="var(--card)" stroke="var(--border)" stroke-width="2"/><circle r="62" fill="none" stroke="var(--bg3)" stroke-width="11"/>${p>0?`<circle r="62" fill="none" stroke="${over?"var(--red)":"var(--accent)"}" stroke-width="11" stroke-linecap="${p<1?"round":"butt"}" stroke-dasharray="${(p*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(90)"/>`:""}</g>
@@ -4361,8 +4463,9 @@ function openShape(){
     <div class="card" style="padding:12px;margin-bottom:12px">
       ${(()=>{const pk=avPack();if(!pk)return `<div class="small" style="margin-bottom:8px">นำเข้าไฟล์ชุดภาพ (fitlog-avatar-pack.json) เพื่อใช้ภาพตัวคุณเองแทนอวาตาร์แบบวาด แอปจะสลับภาพตาม % ไขมัน · ภาพเก็บในเครื่องนี้เท่านั้น</div>`;
         const cur=avLevel(bf,bmi);
-        return `<div style="display:grid;grid-template-columns:repeat(${pk.imgs.length},minmax(0,1fr));gap:4px;margin-bottom:8px">${pk.imgs.map((x,i)=>`<div style="text-align:center;border-radius:10px;padding:4px 0;${i===cur?"background:var(--accent-bg);outline:1.5px solid var(--accent)":""}"><img src="${x.data}" alt="ระดับ ${i+1}" style="width:100%;height:auto;display:block"><div class="num" style="font-size:10px;color:${i===cur?"var(--accent2)":"var(--text3)"}">${i===0?"≥"+x.min:(x.min||0)+"–"+pk.imgs[i-1].min}%</div></div>`).join("")}</div>
+        return `<div style="display:grid;grid-template-columns:repeat(${pk.imgs.length},minmax(0,1fr));gap:4px;margin-bottom:8px">${pk.imgs.map((x,i)=>`<div style="text-align:center;border-radius:10px;padding:4px 0;${i===cur?"background:var(--accent-bg);outline:1.5px solid var(--accent)":""}"><img data-avk="${avLight(x.data).id}" src="${avLight(x.data).url}" alt="ระดับ ${i+1}" style="width:100%;height:auto;display:block"><div class="num" style="font-size:10px;color:${i===cur?"var(--accent2)":"var(--text3)"}">${i===0?"≥"+x.min:(x.min||0)+"–"+pk.imgs[i-1].min}%</div></div>`).join("")}</div>
         <div class="small" style="margin-bottom:8px">ตอนนี้อยู่ระดับ ${cur+1} จาก ${pk.imgs.length} (ตาม % ไขมันล่าสุด) · ภาพเก็บในเครื่องนี้เท่านั้น</div>`;})()}
+      ${avPack()?`<div class="flbl">ชุดที่ใส่</div><div class="seg" id="suit-seg" style="margin-bottom:10px">${[["full","ชุดรัดรูป"],["shorts","ชุด + ขาสั้น"],["off","ภาพเดิม"]].map(([k,l])=>`<button data-suit="${k}" class="${getSuit()===k?"on":""}">${l}</button>`).join("")}</div>`:""}
       <div class="row" style="gap:8px">
         <button class="btn btn-ghost" id="avimg-import" style="flex:1">${avPack()?"เปลี่ยนชุดภาพ":"นำเข้าชุดภาพ"}</button>
         ${avPack()?`<button class="btn btn-ghost" id="avimg-del" style="flex:1;color:var(--red)">ลบภาพ ใช้แบบวาด</button>`:""}
@@ -4390,6 +4493,7 @@ function openShape(){
     if(flat)localStorage.removeItem(K.shape);else LS.set(K.shape,out);
     _shapeOverride=null;closeSheet();render();toast("✅ บันทึกรูปร่างแล้ว");
   };
+  document.querySelectorAll("[data-suit]").forEach(b=>b.onclick=()=>{LS.set(SUIT_KEY,b.dataset.suit);_shapeOverride=null;closeSheet();render();openShape();});
   const avf=document.getElementById("avimg-file");
   document.getElementById("avimg-import").onclick=()=>avf.click();
   avf.onchange=e=>{const f=e.target.files[0];if(f)importAvatarPack(f,()=>{_shapeOverride=null;closeSheet();render();});};
